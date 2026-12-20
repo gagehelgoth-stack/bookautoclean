@@ -12,9 +12,9 @@
     "auto",
     "detailing",
     "booking",
-    "elevated"
+    "marketplace"
   ],
-  "author": "Elevated Auto Detail",
+  "author": "Book Auto Clean",
   "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -5,16 +5,17 @@ Professional auto detailing booking platform for bookautoclean.com
 ## Project Overview
 
 Book Auto Clean is a comprehensive booking platform for auto detailing services, featuring:
-- Multi-detailer marketplace
+- Nationwide detailer directory searched by zip code (detailers join free)
 - Automated booking system
-- Customer account management
+- Free customer accounts (saved detailer, updates, rewards)
 - Admin calendar management
-- Payment integration (PayPal, Venmo, Cash App)
+- Payments through Stripe Connect, with a small commission per booking
 
 ## Current Status
 
 **Phase 1: Basic Website (In Progress)**
-- ✅ Basic index.html created
+- ✅ Homepage with zip search, rebranded to the Book Auto Clean identity
+- ✅ Radius-based zip search API
 - 🔄 Deployment setup in progress
 - ⏳ DNS configuration pending
 
@@ -69,12 +70,4 @@ To point your Microsoft 365 domain to this site:
 - Backend: Node.js (planned)
 - Database: MongoDB (planned)
 - Hosting: GitHub Pages → Custom hosting
-- Payments: PayPal, Venmo, Cash App APIs
-
-## Featured Detailer
-
-**Elevated Auto Detail**
-- Location: Hays, KS
-- Rating: ⭐⭐⭐⭐⭐
-- Experience: 5+ years
-- Specialty: Premium auto detailing and truck polishing
+- Payments: Stripe Connect

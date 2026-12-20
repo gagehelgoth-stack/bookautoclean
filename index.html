@@ -3,570 +3,495 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Book Auto Clean - Professional Auto Detailing Services. Find local detailers and book appointments online.">
-    <title>Book Auto Clean - Professional Auto Detailing</title>
+    <title>Book Auto Clean | Find and Book Auto Detailers Near You</title>
+    <meta name="description" content="Enter your zip code to find trusted auto detailers near you, compare them and book online. Free for car owners and free for detailers to join.">
+    <link rel="canonical" href="https://bookautoclean.com/">
+    <link rel="icon" type="image/svg+xml" href="assets/brand/03-app-icon.svg">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Book Auto Clean | Find and Book Auto Detailers Near You">
+    <meta property="og:description" content="Enter your zip code, compare local auto detailers and book online.">
+    <meta property="og:url" content="https://bookautoclean.com/">
+    <meta name="theme-color" content="#0B2D63">
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebSite","name":"Book Auto Clean","url":"https://bookautoclean.com/","description":"Find and book local auto detailers by zip code."}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            /* Elevated Auto Detail Brand Colors */
-            --cyan-blue: #00D4FF;
-            --hot-pink: #FF1B8D;
-            --sunset-yellow: #FFB800;
-            --sunset-orange: #FF8C00;
-            --purple: #7B2CBF;
-            --dark-navy: #1a2332;
-            --charcoal: #2d3748;
-            --white: #ffffff;
+            --navy: #0B2D63;
+            --cyan: #00B4F0;
+            --white: #FFFFFF;
+            --ink: #1b2a41;
+            --muted: #4d5b73;
+            --mist: #EEF6FB;
+            --line: #d5e3ee;
         }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Montserrat', Arial, sans-serif;
+            font-weight: 400;
             line-height: 1.6;
-            color: #333;
+            color: var(--ink);
+            background: var(--white);
         }
+
+        a:focus-visible, button:focus-visible, input:focus-visible {
+            outline: 3px solid var(--cyan);
+            outline-offset: 2px;
+        }
+
+        .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
         /* Header */
         header {
-            background:
-                linear-gradient(135deg, rgba(26, 35, 50, 0.95) 0%, rgba(45, 55, 72, 0.95) 50%, rgba(26, 35, 50, 0.95) 100%),
-                url('data:image/svg+xml,<svg width="60" height="52" viewBox="0 0 60 52" xmlns="http://www.w3.org/2000/svg"><path d="M30 0 L45 8.66 L45 25.98 L30 34.64 L15 25.98 L15 8.66 Z" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/><path d="M0 26 L15 17.34 L15 34.66 L0 43.32 L-15 34.66 L-15 17.34 Z" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/><path d="M60 26 L75 17.34 L75 34.66 L60 43.32 L45 34.66 L45 17.34 Z" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/></svg>');
-            background-size: auto, 60px 52px;
-            color: white;
-            padding: 1.5rem 0;
-            box-shadow: 0 4px 12px rgba(0, 212, 255, 0.2);
-            border-bottom: 2px solid var(--cyan-blue);
-            position: relative;
-        }
-
-        nav {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .logo-container {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .mountain-graphic {
-            position: absolute;
-            top: -15px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 120px;
-            height: 50px;
-            z-index: 0;
-        }
-
-        .logo {
-            font-size: 1.8rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            background: linear-gradient(135deg, var(--cyan-blue), var(--hot-pink));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            position: relative;
-            z-index: 1;
-        }
-
-        .logo-subtitle {
-            font-size: 0.9rem;
-            font-style: italic;
-            color: var(--cyan-blue);
-            font-weight: 300;
-            letter-spacing: 1px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 2rem;
-            list-style: none;
-        }
-
-        .nav-links a {
-            color: white;
-            text-decoration: none;
-            transition: all 0.3s;
-            font-weight: 500;
-            position: relative;
-        }
-
-        .nav-links a:hover {
-            color: var(--cyan-blue);
-            transform: translateY(-2px);
-        }
-
-        .nav-links a::after {
-            content: '';
-            position: absolute;
-            bottom: -5px;
-            left: 0;
-            width: 0;
-            height: 2px;
-            background: linear-gradient(90deg, var(--cyan-blue), var(--hot-pink));
-            transition: width 0.3s;
-        }
-
-        .nav-links a:hover::after {
-            width: 100%;
-        }
-
-        /* Hero Section */
-        .hero {
-            background: linear-gradient(135deg, rgba(26, 35, 50, 0.95), rgba(123, 44, 191, 0.85)),
-                        url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600"><rect fill="%231a2332" width="1200" height="600"/></svg>');
-            background-size: cover;
-            background-position: center;
-            color: white;
-            text-align: center;
-            padding: 140px 20px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .hero::before {
-            content: '';
-            position: absolute;
+            background: var(--white);
+            border-bottom: 1px solid var(--line);
+            position: sticky;
             top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: radial-gradient(circle at 30% 50%, rgba(0, 212, 255, 0.1), transparent 50%),
-                        radial-gradient(circle at 70% 50%, rgba(255, 27, 141, 0.1), transparent 50%);
-            pointer-events: none;
-            z-index: 1;
+            z-index: 10;
         }
-
-        .hero-mountains {
-            position: absolute;
-            bottom: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 80%;
-            max-width: 1000px;
-            height: 400px;
-            opacity: 0.3;
-            z-index: 0;
+        nav {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
         }
-
-        .hero h1 {
-            font-size: 3.5rem;
-            margin-bottom: 1rem;
-            text-shadow: 3px 3px 6px rgba(0,0,0,0.7);
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            position: relative;
-            z-index: 2;
-        }
-
-        .hero p {
-            font-size: 1.4rem;
-            margin-bottom: 2.5rem;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.6);
-            position: relative;
-            z-index: 2;
-            font-style: italic;
-        }
-
-        .cta-button {
-            display: inline-block;
-            background: linear-gradient(135deg, var(--cyan-blue), var(--hot-pink));
-            color: white;
-            padding: 18px 45px;
+        .brand { display: block; line-height: 0; }
+        .brand svg { height: 52px; width: auto; }
+        .nav-links { display: flex; gap: 28px; list-style: none; align-items: center; }
+        .nav-links a {
+            color: var(--navy);
             text-decoration: none;
-            border-radius: 50px;
-            font-size: 1.2rem;
-            font-weight: bold;
-            transition: all 0.3s;
-            box-shadow: 0 6px 20px rgba(0, 212, 255, 0.4);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            position: relative;
-            z-index: 2;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
         }
+        .nav-links a:hover { color: #0079a8; }
 
-        .cta-button:hover {
-            background: linear-gradient(135deg, var(--hot-pink), var(--sunset-orange));
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(255, 27, 141, 0.5);
+        /* Buttons */
+        .btn {
+            display: inline-block;
+            background: var(--cyan);
+            color: var(--navy);
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s;
         }
+        .btn:hover { background: #33c4f5; }
+        .btn-outline {
+            background: transparent;
+            color: var(--navy);
+            border: 2px solid var(--navy);
+        }
+        .btn-outline:hover { background: var(--mist); }
 
-        /* Find Detailer Section */
-        .find-detailer {
-            max-width: 1200px;
-            margin: 60px auto;
-            padding: 0 20px;
+        /* Hero with the zip search */
+        .hero {
+            background: var(--navy);
+            color: var(--white);
+            padding: 84px 24px 96px;
             text-align: center;
         }
-
-        .find-detailer h2 {
-            font-size: 2.5rem;
-            margin-bottom: 1rem;
-            color: var(--dark-navy);
+        .hero h1 {
+            font-size: clamp(2rem, 5vw, 3.4rem);
             font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 2px;
+            line-height: 1.12;
+            letter-spacing: -0.5px;
+            max-width: 800px;
+            margin: 0 auto 16px;
         }
-
-        .find-detailer p {
-            font-size: 1.1rem;
-            margin-bottom: 2rem;
-            color: #666;
+        .hero h1 span { color: var(--cyan); }
+        .hero p.lead {
+            font-size: 1.15rem;
+            max-width: 620px;
+            margin: 0 auto 36px;
+            color: #d6e4f5;
         }
-
         .zip-search {
-            max-width: 500px;
+            max-width: 560px;
             margin: 0 auto;
             display: flex;
             gap: 10px;
+            background: var(--white);
+            padding: 10px;
+            border-radius: 14px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
         }
-
         .zip-search input {
             flex: 1;
-            padding: 15px;
-            font-size: 1rem;
-            border: 2px solid #ddd;
-            border-radius: 5px;
-        }
-
-        .zip-search button {
-            padding: 15px 35px;
-            background: linear-gradient(135deg, var(--cyan-blue), var(--purple));
-            color: white;
-            border: none;
-            border-radius: 25px;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
-        }
-
-        .zip-search button:hover {
-            background: linear-gradient(135deg, var(--purple), var(--hot-pink));
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(255, 27, 141, 0.4);
-        }
-
-        /* Featured Detailer */
-        .featured-detailer {
-            background: #f8f9fa;
-            padding: 60px 20px;
-            margin-top: 60px;
-        }
-
-        .featured-content {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .featured-header {
-            text-align: center;
-            margin-bottom: 3rem;
-        }
-
-        .featured-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, var(--sunset-orange), var(--hot-pink));
-            color: white;
-            padding: 10px 25px;
-            border-radius: 25px;
-            font-weight: bold;
-            margin-bottom: 1rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 15px rgba(255, 140, 0, 0.3);
-        }
-
-        .featured-header h2 {
-            font-size: 2.5rem;
-            color: var(--dark-navy);
-            margin-bottom: 0.5rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-
-        .detailer-card {
-            background: white;
-            border-radius: 15px;
-            padding: 40px;
-            box-shadow: 0 8px 30px rgba(0, 212, 255, 0.15);
-            text-align: center;
+            min-width: 0;
+            padding: 14px 16px;
+            font-family: inherit;
+            font-size: 1.05rem;
+            color: var(--ink);
             border: 2px solid transparent;
-            transition: all 0.3s;
-        }
-
-        .detailer-card:hover {
-            border-color: var(--cyan-blue);
-            box-shadow: 0 12px 40px rgba(0, 212, 255, 0.25);
-            transform: translateY(-5px);
-        }
-
-        .detailer-info h3 {
-            font-size: 2.5rem;
-            background: linear-gradient(135deg, var(--cyan-blue), var(--purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 1rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-
-        .rating {
-            font-size: 1.5rem;
-            color: #ffc107;
-            margin-bottom: 1rem;
-        }
-
-        .detailer-details {
-            color: #666;
-            margin-bottom: 2rem;
-            line-height: 1.8;
-        }
-
-        .detailer-details strong {
-            color: #333;
-        }
-
-        /* Features */
-        .features {
-            max-width: 1200px;
-            margin: 60px auto;
-            padding: 0 20px;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 30px;
-        }
-
-        .feature {
-            text-align: center;
-            padding: 30px;
             border-radius: 10px;
-            transition: transform 0.3s;
+            background: var(--mist);
+        }
+        .zip-search input::placeholder { color: #5f6f86; }
+        .search-note { margin-top: 14px; font-size: 0.9rem; color: #bcd0e8; }
+
+        /* Search results */
+        .results-wrap { background: var(--mist); }
+        .results { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+        .results:not(:empty) { padding-top: 48px; padding-bottom: 48px; }
+        .results-status { font-weight: 600; color: var(--navy); margin-bottom: 20px; }
+        .results-status.error { color: #a12626; }
+        .result-list { display: grid; gap: 16px; }
+        .result-card {
+            background: var(--white);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 22px 24px;
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .result-card h3 { color: var(--navy); font-size: 1.2rem; font-weight: 700; }
+        .result-card .meta { color: var(--muted); font-size: 0.95rem; }
+        .result-card .rating { font-weight: 700; color: var(--navy); }
+        .result-card .tags { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .tag {
+            background: var(--mist);
+            color: var(--navy);
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
         }
 
-        .feature:hover {
-            transform: translateY(-5px);
+        /* Sections */
+        section.block { padding: 88px 0; }
+        .block h2 {
+            font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+            font-weight: 800;
+            color: var(--navy);
+            line-height: 1.2;
+            letter-spacing: -0.3px;
+            margin-bottom: 12px;
         }
+        .block .sub { color: var(--muted); max-width: 640px; margin-bottom: 44px; }
 
-        .feature-icon {
-            font-size: 3rem;
-            margin-bottom: 1rem;
+        .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; list-style: none; }
+        .steps li {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 28px;
         }
+        .step-num {
+            display: inline-flex;
+            width: 40px; height: 40px;
+            align-items: center; justify-content: center;
+            background: var(--navy);
+            color: var(--white);
+            font-weight: 800;
+            border-radius: 50%;
+            margin-bottom: 16px;
+        }
+        .steps h3 { color: var(--navy); font-size: 1.15rem; margin-bottom: 6px; }
+        .steps p { color: var(--muted); }
 
-        .feature h3 {
-            font-size: 1.5rem;
-            margin-bottom: 1rem;
-            color: var(--dark-navy);
-            font-weight: 700;
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .panel { border-radius: 16px; padding: 40px; }
+        .panel.customers { background: var(--mist); }
+        .panel.detailers { background: var(--navy); color: var(--white); }
+        .panel h2 { margin-bottom: 12px; }
+        .panel.detailers h2 { color: var(--white); }
+        .panel ul { list-style: none; margin: 18px 0 28px; display: grid; gap: 10px; }
+        .panel li { padding-left: 28px; position: relative; }
+        .panel li::before {
+            content: "";
+            position: absolute;
+            left: 0; top: 0.5em;
+            width: 14px; height: 8px;
+            border-left: 3px solid var(--cyan);
+            border-bottom: 3px solid var(--cyan);
+            transform: rotate(-45deg);
         }
-
-        .feature p {
-            color: #666;
+        .panel.detailers p { color: #d6e4f5; }
+        .soon {
+            display: inline-block;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 10px 16px;
+            border-radius: 10px;
         }
+        .customers .soon { background: var(--white); color: var(--navy); border: 1px solid var(--line); }
+        .detailers .soon { background: rgba(255, 255, 255, 0.12); color: var(--white); }
 
         /* Footer */
-        footer {
-            background: linear-gradient(135deg, var(--dark-navy) 0%, var(--charcoal) 50%, var(--dark-navy) 100%);
-            color: white;
-            text-align: center;
-            padding: 40px 20px;
-            margin-top: 60px;
-            border-top: 3px solid var(--cyan-blue);
-            box-shadow: 0 -4px 20px rgba(0, 212, 255, 0.2);
+        footer { background: var(--mist); border-top: 1px solid var(--line); padding: 40px 0; }
+        .footer-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
         }
+        footer .brand svg { height: 44px; }
+        footer p { color: var(--muted); font-size: 0.9rem; }
 
-        footer p {
-            margin: 5px 0;
-        }
-
-        footer p:first-child {
-            font-weight: 600;
-            letter-spacing: 1px;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero h1 {
-                font-size: 2rem;
-            }
-
-            .hero p {
-                font-size: 1rem;
-            }
-
-            .nav-links {
-                gap: 1rem;
-            }
-
-            .zip-search {
-                flex-direction: column;
-            }
-
-            .features {
-                grid-template-columns: 1fr;
-            }
+        @media (max-width: 800px) {
+            .nav-links { gap: 16px; }
+            .nav-links .hide-sm { display: none; }
+            .brand svg { height: 44px; }
+            .steps, .two-col { grid-template-columns: 1fr; }
+            .hero { padding: 56px 20px 64px; }
+            .zip-search { flex-direction: column; }
+            .panel { padding: 28px; }
+            section.block { padding: 60px 0; }
         }
     </style>
 </head>
 <body>
     <header>
-        <nav>
-            <div class="logo-container">
-                <!-- Mountain SVG Graphic -->
-                <svg class="mountain-graphic" viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
-                    <!-- Mountain peaks with black fill and white outline -->
-                    <path d="M 10 70 L 50 20 L 70 45 L 100 10 L 130 40 L 150 25 L 190 70 Z"
-                          fill="#000000"
-                          stroke="#ffffff"
-                          stroke-width="2.5"
-                          stroke-linejoin="miter"/>
-                    <!-- Lightning bolt accent on main peak -->
-                    <path d="M 100 10 L 95 30 L 102 30 L 97 48"
-                          fill="none"
-                          stroke="var(--cyan-blue)"
-                          stroke-width="2"
-                          stroke-linecap="round"/>
+        <nav aria-label="Main">
+            <a class="brand" href="#top" aria-label="Book Auto Clean home">
+                <svg viewBox="0 0 1500 520" role="img" aria-label="Book Auto Clean">
+                    <g transform="translate(10 0) scale(.98)">
+                        <ellipse cx="256" cy="438" rx="160" ry="24" fill="none" stroke="#00B4F0" stroke-width="18"/>
+                        <ellipse cx="256" cy="438" rx="112" ry="15" fill="none" stroke="#00B4F0" stroke-width="12"/>
+                        <path d="M256 40C151 40 72 119 72 224c0 132 184 248 184 248s184-116 184-248C440 119 361 40 256 40Z" fill="#0B2D63"/>
+                        <circle cx="256" cy="218" r="130" fill="#FFFFFF"/>
+                        <path d="M159 183 222 244 365 94" fill="none" stroke="#00B4F0" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g fill="none" stroke="#0B2D63" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M131 304h250l-20-48c-5-12-16-20-29-20H181c-13 0-24 8-29 20l-21 48Z"/>
+                            <path d="m174 276 18-25h128l19 25"/>
+                            <path d="M132 304v28c0 9 7 16 16 16h16v-18h168v18h16c9 0 16-7 16-16v-28"/>
+                            <path d="M151 315h35m140 0h35"/>
+                        </g>
+                        <path d="m414 333 12 28 28 12-28 12-12 28-12-28-28-12 28-12Z" fill="#00B4F0"/>
+                    </g>
+                    <text x="555" y="245" font-family="Montserrat, Arial, sans-serif" font-size="156" font-weight="800" letter-spacing="-5" fill="#0B2D63">Book</text>
+                    <text x="555" y="400" font-family="Montserrat, Arial, sans-serif" font-size="156" font-weight="800" letter-spacing="-5" fill="#0B2D63">Auto <tspan fill="#00B4F0">Clean</tspan></text>
                 </svg>
-                <div class="logo">ELEVATED</div>
-                <div class="logo-subtitle">Auto Detail</div>
-            </div>
+            </a>
             <ul class="nav-links">
-                <li><a href="#home">Home</a></li>
-                <li><a href="#book">Find a Detailer</a></li>
-                <li><a href="#book">Book Now</a></li>
-                <li><a href="#login">Login</a></li>
+                <li class="hide-sm"><a href="#book">Find a Detailer</a></li>
+                <li class="hide-sm"><a href="#how">How It Works</a></li>
+                <li class="hide-sm"><a href="#customers">For Car Owners</a></li>
+                <li><a href="#detailers">For Detailers</a></li>
             </ul>
         </nav>
     </header>
 
-    <section class="hero">
-        <!-- Large Mountain Background -->
-        <svg class="hero-mountains" viewBox="0 0 1000 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet">
-            <!-- Large mountain range with black fill and white outline -->
-            <path d="M 0 400 L 150 150 L 250 220 L 350 80 L 450 180 L 550 50 L 650 160 L 750 100 L 850 200 L 1000 400 Z"
-                  fill="#000000"
-                  stroke="#ffffff"
-                  stroke-width="4"
-                  stroke-linejoin="miter"/>
-            <!-- Lightning bolt accent on tallest peak -->
-            <path d="M 550 50 L 540 100 L 555 100 L 545 150"
-                  fill="none"
-                  stroke="var(--cyan-blue)"
-                  stroke-width="3.5"
-                  stroke-linecap="round"/>
-            <!-- Additional lightning on second peak -->
-            <path d="M 350 80 L 345 120 L 355 120 L 350 160"
-                  fill="none"
-                  stroke="var(--hot-pink)"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                  opacity="0.8"/>
-        </svg>
-        <h1>Premium Auto Detailing at Your Fingertips</h1>
-        <p>Experience the ELEVATED difference - Fort Hays State Tiger quality you can trust</p>
-        <a href="#book" class="cta-button">Book with Elevated Now</a>
-    </section>
+    <main id="top">
+        <section class="hero" id="book">
+            <h1>Find a trusted auto detailer <span>near you</span></h1>
+            <p class="lead">Enter your zip code, compare local detailers and book online. Free for car owners.</p>
+            <form class="zip-search" id="zipForm" role="search" novalidate>
+                <label for="zipCode" style="position:absolute;left:-9999px;">Your zip code</label>
+                <input type="text" id="zipCode" name="zip" inputmode="numeric" autocomplete="postal-code" placeholder="Enter your zip code" maxlength="5" pattern="[0-9]{5}">
+                <button type="submit" class="btn">Find Detailers</button>
+            </form>
+            <p class="search-note">We search every zip code within 25 miles of yours.</p>
+        </section>
 
-    <section class="find-detailer" id="book">
-        <h2>Find a Detailer Near You</h2>
-        <p>Enter your zip code to discover local auto detailing professionals</p>
-        <div class="zip-search">
-            <input type="text" placeholder="Enter your zip code" id="zipCode" maxlength="5">
-            <button onclick="searchDetailers()">Search</button>
+        <div class="results-wrap">
+            <div class="results" id="results" aria-live="polite"></div>
         </div>
-    </section>
 
-    <section class="featured-detailer">
-        <div class="featured-content">
-            <div class="featured-header">
-                <span class="featured-badge">⭐ #1 PREMIER DETAILER - ELEVATED AUTO DETAIL</span>
-                <h2>The Best Choice for Your Vehicle</h2>
+        <section class="block" id="how">
+            <div class="wrap">
+                <h2>Booking a detail takes three steps</h2>
+                <p class="sub">No phone tag and no guessing who is nearby.</p>
+                <ol class="steps">
+                    <li>
+                        <span class="step-num">1</span>
+                        <h3>Enter your zip code</h3>
+                        <p>See the detailers who serve your area, nearest first.</p>
+                    </li>
+                    <li>
+                        <span class="step-num">2</span>
+                        <h3>Compare your options</h3>
+                        <p>Look at services, prices and ratings from other customers.</p>
+                    </li>
+                    <li>
+                        <span class="step-num">3</span>
+                        <h3>Book your time</h3>
+                        <p>Pick a day that works and book directly with the detailer.</p>
+                    </li>
+                </ol>
             </div>
-            <div class="detailer-card">
-                <div class="detailer-info">
-                    <h3>ELEVATED Auto Detail</h3>
-                    <div class="rating">⭐⭐⭐⭐⭐ (5.0) - Top Rated</div>
-                    <div class="detailer-details">
-                        <p><strong>Owner:</strong> Fort Hays State Tiger Alumni</p>
-                        <p><strong>Location:</strong> Hays, KS & Surrounding Areas</p>
-                        <p><strong>Experience:</strong> 5+ Years of Professional Excellence</p>
-                        <p><strong>Specialty:</strong> Premium Auto Detailing & Expert Truck Polishing</p>
-                        <p style="margin-top: 15px; font-size: 1.1rem;"><strong>About ELEVATED:</strong> One of the absolute best in the business. ELEVATED Auto Detail brings Fort Hays State Tiger pride and precision to every vehicle. Trusted by hundreds of satisfied customers for exceptional attention to detail, professional service, and results that exceed expectations every single time.</p>
-                        <p style="margin-top: 10px; color: var(--cyan-blue); font-weight: 600;">✓ Mobile Service Available | ✓ Same-Day Appointments | ✓ 100% Satisfaction Guaranteed</p>
-                    </div>
-                    <a href="#book" class="cta-button">Book ELEVATED Auto Detail Now</a>
+        </section>
+
+        <section class="block" style="padding-top:0">
+            <div class="wrap two-col">
+                <div class="panel customers" id="customers">
+                    <h2>For car owners</h2>
+                    <p>Create a free account to make booking quicker.</p>
+                    <ul>
+                        <li>Save your favorite detailer</li>
+                        <li>Rebook in a few taps</li>
+                        <li>Get updates and rewards from Book Auto Clean</li>
+                    </ul>
+                    <span class="soon">Customer accounts are coming soon</span>
+                </div>
+                <div class="panel detailers" id="detailers">
+                    <h2>For detailers</h2>
+                    <p>List your business and send customers to your own website. You manage your page and your prices.</p>
+                    <ul>
+                        <li>Free to join, with no monthly fee</li>
+                        <li>Reach customers searching in your zip codes</li>
+                        <li>A small commission only when a booking we sent you is paid</li>
+                    </ul>
+                    <span class="soon">Detailer sign-up is opening soon</span>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <section class="features">
-        <div class="feature">
-            <div class="feature-icon">📅</div>
-            <h3>Easy Booking</h3>
-            <p>Schedule your appointment online 24/7 with real-time availability</p>
-        </div>
-        <div class="feature">
-            <div class="feature-icon">💳</div>
-            <h3>Flexible Payment</h3>
-            <p>Accept PayPal, Venmo, and Cash App for your convenience</p>
-        </div>
-        <div class="feature">
-            <div class="feature-icon">🚗</div>
-            <h3>Mobile Service</h3>
-            <p>We come to you! Mobile detailing available at your location</p>
-        </div>
-        <div class="feature">
-            <div class="feature-icon">⭐</div>
-            <h3>Top-Rated Pros</h3>
-            <p>All detailers are verified and highly rated by customers</p>
-        </div>
-    </section>
+        </section>
+    </main>
 
     <footer>
-        <p>&copy; 2026 Book Auto Clean | Powered by ELEVATED Auto Detail</p>
-        <p>Premium Auto Detailing Services | Hays, KS & Beyond</p>
-        <p style="margin-top: 10px; font-size: 0.9rem;">Fort Hays State Tiger Quality - One of the Best in the Business</p>
+        <div class="wrap footer-inner">
+            <a class="brand" href="#top" aria-label="Book Auto Clean home">
+                <svg viewBox="0 0 1500 520" role="img" aria-label="Book Auto Clean">
+                    <g transform="translate(10 0) scale(.98)">
+                        <ellipse cx="256" cy="438" rx="160" ry="24" fill="none" stroke="#00B4F0" stroke-width="18"/>
+                        <ellipse cx="256" cy="438" rx="112" ry="15" fill="none" stroke="#00B4F0" stroke-width="12"/>
+                        <path d="M256 40C151 40 72 119 72 224c0 132 184 248 184 248s184-116 184-248C440 119 361 40 256 40Z" fill="#0B2D63"/>
+                        <circle cx="256" cy="218" r="130" fill="#FFFFFF"/>
+                        <path d="M159 183 222 244 365 94" fill="none" stroke="#00B4F0" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g fill="none" stroke="#0B2D63" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M131 304h250l-20-48c-5-12-16-20-29-20H181c-13 0-24 8-29 20l-21 48Z"/>
+                            <path d="m174 276 18-25h128l19 25"/>
+                            <path d="M132 304v28c0 9 7 16 16 16h16v-18h168v18h16c9 0 16-7 16-16v-28"/>
+                            <path d="M151 315h35m140 0h35"/>
+                        </g>
+                        <path d="m414 333 12 28 28 12-28 12-12 28-12-28-28-12 28-12Z" fill="#00B4F0"/>
+                    </g>
+                    <text x="555" y="245" font-family="Montserrat, Arial, sans-serif" font-size="156" font-weight="800" letter-spacing="-5" fill="#0B2D63">Book</text>
+                    <text x="555" y="400" font-family="Montserrat, Arial, sans-serif" font-size="156" font-weight="800" letter-spacing="-5" fill="#0B2D63">Auto <tspan fill="#00B4F0">Clean</tspan></text>
+                </svg>
+            </a>
+            <p>&copy; 2026 Book Auto Clean. Find and book auto detailers near you.</p>
+        </div>
     </footer>
 
     <script>
-        function searchDetailers() {
-            const zipCode = document.getElementById('zipCode').value;
-            if (zipCode.length === 5) {
-                alert('Searching for detailers near ' + zipCode + '...\nFull booking system coming soon!');
-                // Future: This will connect to your booking system
-            } else {
-                alert('Please enter a valid 5-digit zip code');
-            }
+        // Set this to the deployed API address (for example "https://api.bookautoclean.com")
+        // once the server is live. While it is empty the search shows a "coming soon" message.
+        var API_BASE = '';
+
+        var form = document.getElementById('zipForm');
+        var zipInput = document.getElementById('zipCode');
+        var results = document.getElementById('results');
+
+        function showStatus(message, isError) {
+            results.textContent = '';
+            var p = document.createElement('p');
+            p.className = 'results-status' + (isError ? ' error' : '');
+            p.textContent = message;
+            results.appendChild(p);
         }
 
-        // Allow Enter key to search
-        document.getElementById('zipCode').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                searchDetailers();
+        function safeHttpUrl(value) {
+            try {
+                var u = new URL(value);
+                return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : null;
+            } catch (e) { return null; }
+        }
+
+        function renderResults(payload) {
+            var list = payload.data || [];
+            var where = payload.searchedZip ? payload.searchedZip.city + ', ' + payload.searchedZip.state : zipInput.value;
+            if (!list.length) {
+                showStatus('No detailers have joined near ' + where + ' yet. Check back soon.', false);
+                return;
             }
+            results.textContent = '';
+            var status = document.createElement('p');
+            status.className = 'results-status';
+            status.textContent = list.length + (list.length === 1 ? ' detailer' : ' detailers') + ' near ' + where;
+            results.appendChild(status);
+
+            var grid = document.createElement('div');
+            grid.className = 'result-list';
+            list.forEach(function (d) {
+                var card = document.createElement('div');
+                card.className = 'result-card';
+
+                var left = document.createElement('div');
+                var name = document.createElement('h3');
+                name.textContent = d.businessName;
+                var meta = document.createElement('p');
+                meta.className = 'meta';
+                var city = d.location ? [d.location.city, d.location.state].filter(Boolean).join(', ') : '';
+                var dist = (typeof d.distanceMiles === 'number') ? (d.distanceMiles === 0 ? 'Serves your zip code' : d.distanceMiles + ' miles away') : '';
+                meta.textContent = [city, dist].filter(Boolean).join(' \u00b7 ');
+                left.appendChild(name);
+                left.appendChild(meta);
+
+                if (d.specialty && d.specialty.length) {
+                    var tags = document.createElement('div');
+                    tags.className = 'tags';
+                    d.specialty.slice(0, 4).forEach(function (s) {
+                        var t = document.createElement('span');
+                        t.className = 'tag';
+                        t.textContent = s;
+                        tags.appendChild(t);
+                    });
+                    left.appendChild(tags);
+                }
+
+                var right = document.createElement('div');
+                if (d.rating && d.rating.count > 0) {
+                    var r = document.createElement('p');
+                    r.className = 'rating';
+                    r.textContent = d.rating.average + ' / 5 (' + d.rating.count + ' reviews)';
+                    right.appendChild(r);
+                }
+                var site = d.website ? safeHttpUrl(d.website) : null;
+                if (site) {
+                    var a = document.createElement('a');
+                    a.className = 'btn btn-outline';
+                    a.href = site;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.textContent = 'Visit website';
+                    right.appendChild(a);
+                }
+
+                card.appendChild(left);
+                card.appendChild(right);
+                grid.appendChild(card);
+            });
+            results.appendChild(grid);
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var zip = zipInput.value.trim();
+            if (!/^\d{5}$/.test(zip)) {
+                showStatus('Enter a valid 5-digit zip code.', true);
+                return;
+            }
+            if (!API_BASE) {
+                showStatus('Search opens soon. We are signing up detailers near ' + zip + ' now.', false);
+                return;
+            }
+            showStatus('Searching near ' + zip + '...', false);
+            fetch(API_BASE + '/api/detailers?zipCode=' + encodeURIComponent(zip))
+                .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+                .then(function (r) {
+                    if (!r.ok) { showStatus(r.body.error || 'Something went wrong. Try again.', true); return; }
+                    renderResults(r.body);
+                })
+                .catch(function () { showStatus('We could not reach the search service. Try again in a moment.', true); });
         });
     </script>
 </body>
