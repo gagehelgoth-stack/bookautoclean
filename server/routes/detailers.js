@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const zipcodes = require('zipcodes');
 const { Detailer, Availability } = require('../models');
 
 // @route   GET /api/detailers
@@ -9,11 +10,23 @@ router.get('/', async (req, res) => {
     try {
         const { zipCode, featured, minRating } = req.query;
         const filter = {};
+        let origin = null;
 
         if (zipCode) {
+            origin = zipcodes.lookup(zipCode);
+            if (!/^\d{5}$/.test(zipCode) || !origin) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Enter a valid 5-digit US zip code'
+                });
+            }
+
+            // Search every zip within the radius (default 25 miles, max 100)
+            const miles = Math.min(Math.max(parseInt(req.query.radius, 10) || 25, 1), 100);
+            const nearbyZips = zipcodes.radius(zipCode, miles);
             filter.$or = [
-                { 'location.zipCode': zipCode },
-                { serviceArea: zipCode }
+                { 'location.zipCode': { $in: nearbyZips } },
+                { serviceArea: { $in: nearbyZips } }
             ];
         }
 
@@ -29,10 +42,25 @@ router.get('/', async (req, res) => {
             .populate('userId', 'name email phone')
             .sort({ isFeatured: -1, 'rating.average': -1 });
 
+        let data = detailers;
+        if (origin) {
+            // Attach distance (0 if they list the searched zip as a service area), nearest first
+            data = detailers
+                .map(d => {
+                    const o = d.toObject();
+                    const servesZip = (o.serviceArea || []).includes(zipCode);
+                    const dist = servesZip ? 0 : zipcodes.distance(zipCode, o.location.zipCode);
+                    o.distanceMiles = typeof dist === 'number' ? Math.round(dist) : null;
+                    return o;
+                })
+                .sort((a, b) => (a.distanceMiles ?? 999) - (b.distanceMiles ?? 999));
+        }
+
         res.json({
             success: true,
-            count: detailers.length,
-            data: detailers
+            count: data.length,
+            searchedZip: origin ? { zip: zipCode, city: origin.city, state: origin.state } : undefined,
+            data
         });
     } catch (error) {
         console.error('Error fetching detailers:', error);
