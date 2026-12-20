@@ -25,7 +25,7 @@ npm install
 Make sure you have MongoDB Atlas set up and your connection string in the `.env` file at the root:
 
 ```
-MONGODB_URI=mongodb+srv://ghelgoth:Helgoth$$@cluster0.xxxxx.mongodb.net/bookautoclean?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/bookautoclean?retryWrites=true&w=majority
 ```
 
 ### 3. Run the Server
