@@ -109,12 +109,13 @@ const bookingSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// Calculate platform fee and detailer amount before saving
-bookingSchema.pre('save', function(next) {
+// Calculate platform fee and detailer amount. Runs before validation because
+// detailerAmount is required. The commission percent is set by PLATFORM_FEE_PERCENT (default 15).
+bookingSchema.pre('validate', function(next) {
     if (this.isModified('payment.amount')) {
-        // Assuming 15% commission
-        this.payment.platformFee = this.payment.amount * 0.15;
-        this.payment.detailerAmount = this.payment.amount - this.payment.platformFee;
+        const rate = Number(process.env.PLATFORM_FEE_PERCENT ?? 15) / 100;
+        this.payment.platformFee = Math.round(this.payment.amount * rate * 100) / 100;
+        this.payment.detailerAmount = Math.round((this.payment.amount - this.payment.platformFee) * 100) / 100;
     }
     next();
 });

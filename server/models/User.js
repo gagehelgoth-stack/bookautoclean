@@ -13,17 +13,16 @@ const userSchema = new mongoose.Schema({
         unique: true,
         lowercase: true,
         trim: true,
-        match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+        match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please provide a valid email']
     },
     phone: {
         type: String,
-        required: [true, 'Please provide a phone number'],
-        trim: true
+        trim: true // Optional at sign-up; collected when booking
     },
     password: {
         type: String,
         required: [true, 'Please provide a password'],
-        minlength: 6,
+        minlength: 8,
         select: false // Don't return password by default
     },
     address: {
@@ -40,6 +39,16 @@ const userSchema = new mongoose.Schema({
     isActive: {
         type: Boolean,
         default: true
+    },
+    // Customer-only: opted in to Book Auto Clean updates and rewards emails
+    marketingOptIn: {
+        type: Boolean,
+        default: false
+    },
+    // Customer-only: their saved (favorite) detailer
+    savedDetailer: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Detailer'
     },
     createdAt: {
         type: Date,

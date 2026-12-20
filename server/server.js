@@ -1,36 +1,69 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+const mongoose = require('mongoose');
 require('dotenv').config({ path: '../.env' });
+
+// Refuse to start without a strong signing secret: sign-in tokens depend on it
+if (process.env.NODE_ENV !== 'test' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+    console.error('JWT_SECRET must be set to a random value of at least 32 characters.');
+    process.exit(1);
+}
 
 const connectDB = require('./config/database');
 
 // Initialize Express
 const app = express();
 
-// Connect to MongoDB
-connectDB();
+// The API runs behind a hosting proxy, so trust it for the real client IP (needed by rate limits)
+app.set('trust proxy', 1);
 
-// Middleware
+// Connect to MongoDB (not when running tests)
+if (process.env.NODE_ENV !== 'test') {
+    connectDB();
+}
+
+// Security headers
+app.use(helmet());
+
+// Only the Book Auto Clean site may call the API from a browser
+const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
+const allowedOrigins = new Set([siteUrl]);
+try {
+    const u = new URL(siteUrl);
+    allowedOrigins.add(u.hostname.startsWith('www.') ? `${u.protocol}//${u.hostname.slice(4)}` : `${u.protocol}//www.${u.hostname}`);
+} catch (e) { /* SITE_URL is not a full URL; use as given */ }
 app.use(cors({
-    origin: process.env.SITE_URL || 'http://localhost:3000',
+    origin: (origin, cb) => cb(null, !origin || allowedOrigins.has(origin)),
     credentials: true
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev')); // Logging
+
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+
+// Rate limits: a general one, and a strict one for sign-up and sign-in (stops password guessing)
+const msg = { success: false, error: 'Too many requests. Please wait a few minutes and try again.' };
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false, message: msg }));
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: msg });
 
 // Routes
-app.use('/api/bookings', require('./routes/bookings'));
+app.use('/api/auth', authLimiter, require('./routes/auth'));
+app.use('/api/users', require('./routes/users'));
 app.use('/api/detailers', require('./routes/detailers'));
+app.use('/api/bookings', require('./routes/bookings'));
+app.use('/api/admin', require('./routes/admin'));
 
 // Health check route
 app.get('/api/health', (req, res) => {
-    res.json({
-        success: true,
-        message: 'Book Auto Clean API is running',
+    const connected = mongoose.connection.readyState === 1;
+    res.status(connected ? 200 : 503).json({
+        success: connected,
+        message: 'Book Auto Clean API',
         timestamp: new Date().toISOString(),
-        database: 'Connected'
+        database: connected ? 'Connected' : 'Not connected'
     });
 });
 
@@ -38,22 +71,14 @@ app.get('/api/health', (req, res) => {
 app.get('/', (req, res) => {
     res.json({
         message: 'Welcome to Book Auto Clean API',
-        version: '1.0.0',
+        version: '1.1.0',
         endpoints: {
-            bookings: '/api/bookings',
+            auth: '/api/auth',
+            users: '/api/users',
             detailers: '/api/detailers',
+            bookings: '/api/bookings',
             health: '/api/health'
         }
-    });
-});
-
-// Error handling middleware
-app.use((err, req, res, next) => {
-    console.error('Error:', err);
-    res.status(err.status || 500).json({
-        success: false,
-        error: err.message || 'Server Error',
-        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
     });
 });
 
@@ -65,25 +90,29 @@ app.use((req, res) => {
     });
 });
 
-// Start server
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-    console.log(`🌐 CORS enabled for: ${process.env.SITE_URL || 'http://localhost:3000'}`);
-    console.log(`\n✨ Book Auto Clean API v1.0.0`);
-    console.log(`   - Bookings API: http://localhost:${PORT}/api/bookings`);
-    console.log(`   - Detailers API: http://localhost:${PORT}/api/detailers`);
-    console.log(`   - Health Check: http://localhost:${PORT}/api/health\n`);
-});
-
-// Graceful shutdown
-process.on('SIGTERM', () => {
-    console.log('SIGTERM signal received: closing HTTP server');
-    server.close(() => {
-        console.log('HTTP server closed');
+// Error handling middleware (never leaks internals in production)
+app.use((err, req, res, next) => {
+    console.error('Error:', err);
+    const status = err.status || 500;
+    res.status(status).json({
+        success: false,
+        error: status === 500 && process.env.NODE_ENV === 'production' ? 'Server Error' : (err.message || 'Server Error'),
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
     });
 });
+
+// Start server (skipped when the file is imported by tests)
+if (require.main === module) {
+    const PORT = process.env.PORT || 5000;
+    const server = app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
+        console.log(`CORS enabled for: ${[...allowedOrigins].join(', ')}`);
+    });
+
+    process.on('SIGTERM', () => {
+        console.log('SIGTERM received: closing HTTP server');
+        server.close(() => console.log('HTTP server closed'));
+    });
+}
 
 module.exports = app;

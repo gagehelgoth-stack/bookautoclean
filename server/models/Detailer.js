@@ -4,7 +4,8 @@ const detailerSchema = new mongoose.Schema({
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true
+        required: true,
+        unique: true // one listing per detailer account
     },
     businessName: {
         type: String,
@@ -14,6 +15,19 @@ const detailerSchema = new mongoose.Schema({
     bio: {
         type: String,
         maxlength: 500
+    },
+    // The detailer's own website (customers are sent here from their listing)
+    website: {
+        type: String,
+        trim: true,
+        maxlength: 300
+    },
+    // New listings wait for admin approval before they appear in search
+    status: {
+        type: String,
+        enum: ['pending', 'approved', 'suspended'],
+        default: 'pending',
+        index: true
     },
     experience: {
         type: Number, // Years of experience
@@ -29,7 +43,8 @@ const detailerSchema = new mongoose.Schema({
         state: String,
         zipCode: {
             type: String,
-            required: [true, 'Please provide a zip code']
+            required: [true, 'Please provide a zip code'],
+            index: true
         },
         latitude: Number,
         longitude: Number
