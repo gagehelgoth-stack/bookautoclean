@@ -115,6 +115,9 @@ const detailerSchema = new mongoose.Schema({
         subscriptionStatus: { type: String, default: 'none' }, // none, active, trialing, past_due, canceled, ...
         currentPeriodEnd: Date,
         cancelAtPeriodEnd: { type: Boolean, default: false },
+        // A pause starts when the month already paid for ends, and billing restarts on pauseResumesAt
+        pauseStartsAt: Date,
+        pauseResumesAt: Date,
         builderPaidAt: Date,
         // Total paid for the website. Publishing needs this to cover the chosen template's price.
         builderPaidCents: { type: Number, default: 0 },

@@ -8,9 +8,7 @@ const { sanitizeSite, slugify, slugProblem, PAYMENT_PATTERNS } = require('../ser
 const { builderPrices, listingCents, priceFor } = require('../services/pricing');
 
 const plain = d => (d && typeof d.toObject === 'function' ? d.toObject() : d);
-const PAID_OR_COMPED = {
-    $or: [{ 'billing.comped': true }, { 'billing.subscriptionStatus': { $in: ['active', 'trialing'] } }]
-};
+const { liveFilter } = require('../services/liveBilling');
 
 // ---------- public: the published website at /s/:slug ----------
 
@@ -22,7 +20,7 @@ publicRouter.get('/:slug', async (req, res) => {
         if (!/^[a-z0-9-]{3,40}$/.test(slug)) return notFound();
         const site = await Site.findOne({ slug, published: true });
         if (!site) return notFound();
-        const detailer = await Detailer.findOne({ _id: site.detailer, status: 'approved', $and: [PAID_OR_COMPED] })
+        const detailer = await Detailer.findOne({ _id: site.detailer, status: 'approved', $and: [liveFilter()] })
             .select('businessName bio location serviceArea services rating');
         if (!detailer) return notFound();
         const base = process.env.SITES_BASE_URL || `${req.protocol}://${req.get('host')}`;

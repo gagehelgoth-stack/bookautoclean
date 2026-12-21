@@ -127,7 +127,7 @@
         c.appendChild(E('ul', { class: 'steps' },
             step('1. Business details', !!d, 'Name, zip code and services.', 'business'),
             step('2. Approval', d && d.status === 'approved', d && d.status === 'suspended' ? 'Your listing is suspended. Contact Book Auto Clean.' : 'We review new listings. This is quick.', null),
-            step('3. Start your listing', b.listingActive, b.comped ? 'Free listing from Book Auto Clean.' : 'Just ' + money(b.listingPriceCents || 300) + ' a month. Cancel anytime.', 'billing'),
+            step('3. Start your listing', b.listingActive, b.comped ? 'Free listing from Book Auto Clean.' : b.paused ? 'Paused until ' + dateStr(b.pauseResumesAt) + '.' : 'Just ' + money(b.listingPriceCents || 300) + ' a month, paid at the start of each month. Pause or cancel anytime.', 'billing'),
             step('4. Your website (optional)', b.siteSlug, 'Design it free. Pay once to publish: ' + money(S.cfg.builderPrices.essential) + ' Essential, ' + money(S.cfg.builderPrices.pro) + ' Pro, ' + money(S.cfg.builderPrices.luxury) + ' Luxury.', 'website')));
     }
     function renderPanel() {
@@ -565,14 +565,7 @@
         var m = E('div', { role: 'alert' });
         if (!b.paymentsConfigured) p.appendChild(E('div', { class: 'msg info', text: 'Payments are not switched on yet. You can build everything now and pay when they are.' }));
 
-        var l = card('Your listing: ' + money(b.listingPriceCents) + ' a month', 'Puts you in search results for customers near you. Cancel anytime. Stripe emails a receipt for every payment.');
-        l.appendChild(E('p', {}, E('span', { class: 'pill ' + (b.listingActive ? 'done' : 'todo'), text: b.comped ? 'Free listing' : b.listingActive ? 'Active' : b.subscriptionStatus === 'past_due' ? 'Payment problem' : 'Not started' })));
-        if (b.currentPeriodEnd && b.listingActive && !b.comped) l.appendChild(E('p', { class: 'hint', text: (b.cancelAtPeriodEnd ? 'Ends on ' : 'Renews on ') + dateStr(b.currentPeriodEnd) + '.' }));
-        if (S.det.status !== 'approved') l.appendChild(E('p', { class: 'hint', text: 'Your listing status is "' + S.det.status + '". You appear in search once it is approved and your listing is active.' }));
-        if (!b.listingActive) l.appendChild(btn('Start my listing: ' + money(b.listingPriceCents) + '/month', function () { go('/api/billing/listing-checkout', m); }, 'navy'));
-        else if (!b.comped) l.appendChild(btn('Manage card, receipts or cancel', function () { go('/api/billing/portal', m); }, 'ghost'));
-        p.appendChild(l);
-
+        p.appendChild(listingCard(b, m));
         var tName = { essential: 'Essential', pro: 'Pro', luxury: 'Luxury' }[b.builderTemplate] || 'Essential';
         var w = card('Your Book Auto Clean website: ' + tName + ' template', 'Build it free. Pay once to publish. It stays live while your listing is active.');
         var site = S.site;
@@ -601,6 +594,52 @@
             }
         }
         p.appendChild(w); p.appendChild(m);
+    }
+    function listingCard(b, m) {
+        var price = money(b.listingPriceCents);
+        var l = card('Your listing: ' + price + ' a month', 'Charged at the start of each month. Stripe emails a receipt for every payment.');
+        function act(path, body, okText) {
+            return api(path, { method: 'POST', body: body }).then(function () { return refreshBilling(); }).then(function () { render(); notice(okText, 'ok'); }).catch(function (e) { notice(e.message, 'err', m); });
+        }
+        if (b.comped) { l.appendChild(E('p', {}, E('span', { class: 'pill done', text: 'Free listing' }))); return l; }
+        if (!b.listingActive) {
+            l.appendChild(E('p', {}, E('span', { class: 'pill todo', text: b.subscriptionStatus === 'past_due' ? 'Payment problem' : b.subscriptionStatus === 'canceled' ? 'Cancelled' : 'Not started' })));
+            if (S.det.status !== 'approved') l.appendChild(E('p', { class: 'hint', text: 'Your listing status is "' + S.det.status + '". You appear in search once it is approved and your listing is active.' }));
+            if (b.subscriptionStatus === 'past_due') l.appendChild(E('p', { class: 'hint', text: 'Your last payment did not go through. Update your card below and Stripe will retry.' }));
+            l.appendChild(btn((b.subscriptionStatus === 'canceled' ? 'Restart my listing: ' : 'Start my listing: ') + price + '/month', function () { go('/api/billing/listing-checkout', m); }, 'navy'));
+            if (b.subscriptionStatus === 'past_due') l.appendChild(btn('Update my card', function () { go('/api/billing/portal', m); }, 'ghost'));
+            return l;
+        }
+        var row = E('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center' });
+        if (b.paused) {
+            l.appendChild(E('p', {}, E('span', { class: 'pill todo', text: 'Paused until ' + dateStr(b.pauseResumesAt) })));
+            l.appendChild(E('p', { class: 'hint', text: 'Your listing is hidden and you are not being charged. Billing restarts on ' + dateStr(b.pauseResumesAt) + ' and your listing comes back.' }));
+            row.appendChild(btn('Resume now (charged ' + price + ' today)', function () { if (confirm('Resume now? You will be charged ' + price + ' today and billing restarts on today\'s date each month.')) act('/api/billing/resume', undefined, 'Your listing is live again.'); }, 'navy'));
+            row.appendChild(btn('Cancel subscription', function () { if (confirm('Cancel your subscription? Your listing stays hidden.')) act('/api/billing/cancel', undefined, 'Your subscription is cancelled.'); }, 'danger'));
+        } else if (b.cancelAtPeriodEnd) {
+            l.appendChild(E('p', {}, E('span', { class: 'pill todo', text: 'Ends ' + dateStr(b.currentPeriodEnd) })));
+            l.appendChild(E('p', { class: 'hint', text: 'Your listing stays live until ' + dateStr(b.currentPeriodEnd) + ', the end of the month you paid for. You will not be charged again.' }));
+            row.appendChild(btn('Keep my listing', function () { act('/api/billing/undo-cancel', undefined, 'Great, your listing will keep renewing.'); }, 'navy'));
+        } else if (b.pauseScheduled) {
+            l.appendChild(E('p', {}, E('span', { class: 'pill done', text: 'Pause scheduled' })));
+            l.appendChild(E('p', { class: 'hint', text: 'Your listing stays live until ' + dateStr(b.pauseStartsAt) + ', the end of the month you paid for. It is hidden from then until ' + dateStr(b.pauseResumesAt) + ', with no charges. Billing restarts on ' + dateStr(b.pauseResumesAt) + '.' }));
+            row.appendChild(btn('Cancel the pause', function () { act('/api/billing/resume', undefined, 'Pause removed. Your listing keeps renewing.'); }, 'navy'));
+            row.appendChild(btn('Cancel subscription instead', function () { if (confirm('Cancel at the end of this month instead?')) act('/api/billing/cancel', undefined, 'Your subscription will end on ' + dateStr(b.pauseStartsAt) + '.'); }, 'danger'));
+        } else {
+            l.appendChild(E('p', {}, E('span', { class: 'pill done', text: 'Active' })));
+            if (b.currentPeriodEnd) l.appendChild(E('p', { class: 'hint', text: 'Next charge of ' + price + ' on ' + dateStr(b.currentPeriodEnd) + '.' }));
+            var months = { v: '2' }, opts = []; for (var i = 1; i <= b.maxPauseMonths; i++) opts.push([String(i), i + (i === 1 ? ' month' : ' months')]);
+            if (months.v > b.maxPauseMonths) months.v = String(b.maxPauseMonths);
+            l.appendChild(E('h3', { text: 'Going away?' }));
+            l.appendChild(E('p', { class: 'hint', text: 'Pause for up to ' + b.maxPauseMonths + ' months. Months are paid at the start, so the month you are in stays live and is not refunded. The pause begins when it ends' + (b.currentPeriodEnd ? ' (' + dateStr(b.currentPeriodEnd) + ')' : '') + ' and you are not charged while paused.' }));
+            row.appendChild(select(months, 'v', opts));
+            row.lastChild.style.maxWidth = '160px';
+            row.appendChild(btn('Pause my listing', function () { if (confirm('Pause for ' + months.v + ' month(s) after your current paid month ends?')) act('/api/billing/pause', { months: Number(months.v) }, 'Pause scheduled.'); }, 'ghost'));
+            row.appendChild(btn('Cancel subscription', function () { if (confirm('Cancel at the end of the month you have paid for? Your listing stays live until then.')) act('/api/billing/cancel', undefined, 'Your subscription will end at the end of this month.'); }, 'danger'));
+        }
+        l.appendChild(row);
+        l.appendChild(E('p', { style: 'margin-top:14px' }, btn('Update card, email or download receipts', function () { go('/api/billing/portal', m); }, 'small ghost')));
+        return l;
     }
     function go(path, m) {
         api(path, { method: 'POST' }).then(function (r) { location.href = r.url; }).catch(function (e) { notice(e.message, 'err', m); });

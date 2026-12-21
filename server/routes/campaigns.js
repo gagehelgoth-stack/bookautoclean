@@ -15,11 +15,11 @@ const MAX_RECIPIENTS = 500;                                  // per email blast
 const monthlyLimit = () => Number(process.env.EMAIL_MONTHLY_LIMIT || 1000);
 const OID = /^[a-f\d]{24}$/i;
 
-const PAID_OR_COMPED = d => d.billing && (d.billing.comped || ['active', 'trialing'].includes(d.billing.subscriptionStatus));
+const { isLive } = require('../services/liveBilling');
 
 function sendProblem(d) {
     if (d.status !== 'approved') return 'Your listing must be approved before you can send email.';
-    if (!PAID_OR_COMPED(d)) return 'Start your listing to send email to your customers.';
+    if (!isLive(d.billing)) return 'Your listing needs to be active (not paused or cancelled) to send email to your customers.';
     if (!(d.emailSettings && d.emailSettings.mailingAddress)) return 'Add your business mailing address first. The law requires it in every marketing email.';
     return null;
 }

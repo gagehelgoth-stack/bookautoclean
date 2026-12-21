@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { Detailer, Site } = require('../models');
 const { builderPrices, listingCents, priceFor } = require('../services/pricing');
+const { isPaid, isPausedAt, isLive, addMonths } = require('../services/liveBilling');
 const { protect, authorize } = require('../middleware/auth');
 
 let stripeClient = null;
@@ -21,8 +22,9 @@ function getStripe() {
 
 const siteUrl = () => (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
-const LIVE_STATUSES = ['active', 'trialing'];
-const isListingActive = b => !!b && (b.comped === true || LIVE_STATUSES.includes(b.subscriptionStatus));
+const MAX_PAUSE_MONTHS = () => Math.min(Math.max(parseInt(process.env.MAX_PAUSE_MONTHS, 10) || 3, 1), 12);
+const isListingActive = isPaid;
+const periodEndOf = sub => sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end);
 
 async function myDetailer(req) {
     return Detailer.findOne({ userId: req.user._id });
@@ -43,7 +45,7 @@ function handle(fn) {
 async function applySubscription(sub) {
     const detailerId = sub.metadata && sub.metadata.detailerId;
     const find = detailerId ? { _id: detailerId } : { 'billing.subscriptionId': sub.id };
-    const periodEnd = sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end);
+    const periodEnd = periodEndOf(sub);
     await Detailer.updateOne(find, {
         $set: {
             'billing.subscriptionId': sub.id,
@@ -53,6 +55,15 @@ async function applySubscription(sub) {
             ...(periodEnd && { 'billing.currentPeriodEnd': new Date(periodEnd * 1000) })
         }
     });
+    const pc = sub.pause_collection;
+    if (pc && pc.resumes_at) {
+        // Stripe resumes one day before the month boundary we show; keep our dates in step with it
+        await Detailer.updateOne(find, { $set: { 'billing.pauseResumesAt': new Date((pc.resumes_at + 86400) * 1000) } });
+        if (periodEnd) await Detailer.updateOne({ ...find, 'billing.pauseStartsAt': null }, { $set: { 'billing.pauseStartsAt': new Date(periodEnd * 1000) } });
+    } else if (!pc) {
+        // Only clear a pause that has run its course, so a late event cannot cancel a pause that was just set
+        await Detailer.updateOne({ ...find, 'billing.pauseResumesAt': { $lte: new Date() } }, { $unset: { 'billing.pauseStartsAt': 1, 'billing.pauseResumesAt': 1 } });
+    }
 }
 
 async function webhook(req, res) {
@@ -110,6 +121,12 @@ router.get('/status', handle(async (req, res) => {
         success: true,
         data: {
             listingActive: isListingActive(b),
+            listingLive: isLive(b),
+            paused: isPausedAt(b),
+            pauseScheduled: !!b.pauseStartsAt && new Date(b.pauseStartsAt) > new Date(),
+            pauseStartsAt: b.pauseStartsAt,
+            pauseResumesAt: b.pauseResumesAt,
+            maxPauseMonths: MAX_PAUSE_MONTHS(),
             comped: !!b.comped,
             subscriptionStatus: b.subscriptionStatus || 'none',
             currentPeriodEnd: b.currentPeriodEnd,
@@ -196,15 +213,115 @@ router.post('/builder-checkout', handle(async (req, res) => {
     res.json({ success: true, url: session.url });
 }));
 
+// ----- manage the monthly listing: pause, resume, cancel -----
+// Rules: every month is paid at the start. Pausing or cancelling never refunds a month that has begun;
+// it takes effect when the paid month ends.
+
+async function subscriptionFor(d) {
+    if (!d.billing || !d.billing.subscriptionId || d.billing.comped) return null;
+    return getStripe().subscriptions.retrieve(d.billing.subscriptionId);
+}
+const nope = (res, code, error) => res.status(code).json({ success: false, error });
+
+// @route   POST /api/billing/pause   { months: 1..MAX }
+router.post('/pause', handle(async (req, res) => {
+    const d = await myDetailer(req);
+    if (!d) return nope(res, 404, 'Create your business listing first');
+    const months = Number(req.body && req.body.months);
+    if (!Number.isInteger(months) || months < 1 || months > MAX_PAUSE_MONTHS()) return nope(res, 400, `You can pause for 1 to ${MAX_PAUSE_MONTHS()} months.`);
+    const sub = await subscriptionFor(d);
+    if (!sub || sub.status !== 'active') return nope(res, 409, 'You can only pause an active, paid listing.');
+    if (sub.cancel_at_period_end) return nope(res, 409, 'Your listing is set to cancel. Keep your listing first if you want to pause instead.');
+    if (sub.pause_collection) return nope(res, 409, 'Your listing is already paused or has a pause scheduled.');
+
+    const periodEnd = periodEndOf(sub);
+    if (!periodEnd) return nope(res, 409, 'Could not find your billing date. Please try again soon.');
+    const startsAt = new Date(periodEnd * 1000);                 // the month already paid for stays live until here
+    const resumesAt = addMonths(startsAt, months);                // billing restarts on this date
+    await getStripe().subscriptions.update(sub.id, {
+        // Invoices made while paused are voided, so nothing is charged. Resume one day early so the invoice
+        // on the resume date is collected.
+        pause_collection: { behavior: 'void', resumes_at: Math.floor(resumesAt.getTime() / 1000) - 86400 }
+    });
+    await Detailer.updateOne({ _id: d._id }, { $set: { 'billing.pauseStartsAt': startsAt, 'billing.pauseResumesAt': resumesAt } });
+    res.json({ success: true, data: { pauseStartsAt: startsAt, pauseResumesAt: resumesAt } });
+}));
+
+// @route   POST /api/billing/resume
+// @desc    Cancel a pause that has not started yet, or end a pause early (charged today, new month starts today)
+router.post('/resume', handle(async (req, res) => {
+    const d = await myDetailer(req);
+    if (!d) return nope(res, 404, 'Create your business listing first');
+    const sub = await subscriptionFor(d);
+    if (!sub || !sub.pause_collection) return nope(res, 409, 'Your listing is not paused.');
+    const pausedNow = isPausedAt(d.billing);
+    await getStripe().subscriptions.update(sub.id, pausedNow
+        ? { pause_collection: '', billing_cycle_anchor: 'now', proration_behavior: 'none' } // charges one full month now
+        : { pause_collection: '' });
+    await Detailer.updateOne({ _id: d._id }, { $unset: { 'billing.pauseStartsAt': 1, 'billing.pauseResumesAt': 1 } });
+    res.json({ success: true, resumedNow: pausedNow });
+}));
+
+// @route   POST /api/billing/cancel
+// @desc    Cancel at the end of the month already paid for (right away if currently paused)
+router.post('/cancel', handle(async (req, res) => {
+    const d = await myDetailer(req);
+    if (!d) return nope(res, 404, 'Create your business listing first');
+    const sub = await subscriptionFor(d);
+    if (!sub || !['active', 'past_due', 'trialing'].includes(sub.status)) return nope(res, 409, 'You do not have an active listing to cancel.');
+    if (isPausedAt(d.billing)) {
+        await getStripe().subscriptions.cancel(sub.id);
+        await Detailer.updateOne({ _id: d._id }, { $set: { 'billing.subscriptionStatus': 'canceled', 'billing.cancelAtPeriodEnd': false }, $unset: { 'billing.pauseStartsAt': 1, 'billing.pauseResumesAt': 1 } });
+        return res.json({ success: true, endedNow: true });
+    }
+    await getStripe().subscriptions.update(sub.id, { cancel_at_period_end: true, ...(sub.pause_collection ? { pause_collection: '' } : {}) });
+    await Detailer.updateOne({ _id: d._id }, { $set: { 'billing.cancelAtPeriodEnd': true }, $unset: { 'billing.pauseStartsAt': 1, 'billing.pauseResumesAt': 1 } });
+    res.json({ success: true, endsAt: periodEndOf(sub) ? new Date(periodEndOf(sub) * 1000) : null });
+}));
+
+// @route   POST /api/billing/undo-cancel
+router.post('/undo-cancel', handle(async (req, res) => {
+    const d = await myDetailer(req);
+    if (!d) return nope(res, 404, 'Create your business listing first');
+    const sub = await subscriptionFor(d);
+    if (!sub || !sub.cancel_at_period_end || sub.status === 'canceled') return nope(res, 409, 'Your listing is not set to cancel.');
+    await getStripe().subscriptions.update(sub.id, { cancel_at_period_end: false });
+    await Detailer.updateOne({ _id: d._id }, { $set: { 'billing.cancelAtPeriodEnd': false } });
+    res.json({ success: true });
+}));
+
+// Stripe's page for updating the card, email and address, and downloading receipts.
+// Cancelling and pausing are done in the dashboard so the rules above always apply.
+let portalConfigId = process.env.STRIPE_PORTAL_CONFIG_ID || null;
+async function portalConfig(stripe) {
+    if (portalConfigId) return portalConfigId;
+    try {
+        const c = await stripe.billingPortal.configurations.create({
+            business_profile: { headline: 'Book Auto Clean billing' },
+            features: {
+                payment_method_update: { enabled: true },
+                invoice_history: { enabled: true },
+                customer_update: { enabled: true, allowed_updates: ['email', 'name', 'address'] },
+                subscription_cancel: { enabled: false },
+                subscription_update: { enabled: false }
+            }
+        });
+        portalConfigId = c.id;
+    } catch (e) { console.error('Portal configuration failed:', e.message); }
+    return portalConfigId;
+}
+
 // @route   POST /api/billing/portal
-// @desc    Stripe's page to update the card, see receipts or cancel
 router.post('/portal', handle(async (req, res) => {
     const d = await myDetailer(req);
     if (!d || !d.billing || !d.billing.stripeCustomerId) {
         return res.status(400).json({ success: false, error: 'No billing account yet' });
     }
-    const session = await getStripe().billingPortal.sessions.create({
+    const stripe = getStripe();
+    const configuration = await portalConfig(stripe);
+    const session = await stripe.billingPortal.sessions.create({
         customer: d.billing.stripeCustomerId,
+        ...(configuration && { configuration }),
         return_url: `${siteUrl()}/dashboard.html`
     });
     res.json({ success: true, url: session.url });
@@ -212,5 +329,5 @@ router.post('/portal', handle(async (req, res) => {
 
 module.exports = router;
 module.exports.webhook = webhook;
-module.exports._setStripe = c => { stripeClient = c; };
+module.exports._setStripe = c => { stripeClient = c; portalConfigId = null; };
 module.exports.isListingActive = isListingActive;

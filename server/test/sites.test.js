@@ -302,12 +302,13 @@ test('billing webhook: rejects bad signatures, applies paid events', async () =>
         assert.equal(r.status, 200);
     }
     Detailer.updateOne = od;
-    assert.equal(updates.length, 4); // unpaid session ignored
-    assert.equal(updates[0][1].$set['billing.subscriptionStatus'], 'active');
-    assert.ok(updates[1][1].$set['billing.builderPaidAt'] instanceof Date);
-    assert.equal(updates[1][1].$set['billing.builderPaidCents'], 2700);
-    assert.equal(updates[2][1].$set['billing.subscriptionStatus'], 'past_due');
-    assert.equal(updates[3][1].$set['billing.subscriptionStatus'], 'canceled');
+    const main = updates.filter(([, u]) => u.$set && (u.$set['billing.subscriptionStatus'] || u.$set['billing.builderPaidAt']));
+    assert.equal(main.length, 4); // unpaid session ignored
+    assert.equal(main[0][1].$set['billing.subscriptionStatus'], 'active');
+    assert.ok(main[1][1].$set['billing.builderPaidAt'] instanceof Date);
+    assert.equal(main[1][1].$set['billing.builderPaidCents'], 2700);
+    assert.equal(main[2][1].$set['billing.subscriptionStatus'], 'past_due');
+    assert.equal(main[3][1].$set['billing.subscriptionStatus'], 'canceled');
 });
 
 test('billing: status never exposes stripe ids', async () => {

@@ -9,10 +9,8 @@ const validate = require('../middleware/validate');
 // Fields customers must never see
 const PRIVATE_FIELDS = '-userId -billing -emailSettings -__v -location.address';
 
-// A listing is public only when it is approved AND paid for (or comped by the site owner)
-const PAID_OR_COMPED = {
-    $or: [{ 'billing.comped': true }, { 'billing.subscriptionStatus': { $in: ['active', 'trialing'] } }]
-};
+// A listing is public only when it is approved AND live: paid (or comped) and not in a paused stretch
+const { liveFilter } = require('../services/liveBilling');
 const siteUrlFor = slug => (slug ? `${process.env.SITES_BASE_URL || ''}/s/${slug}` : undefined);
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -114,7 +112,7 @@ async function ownsDetailer(req, res, next) {
 router.get('/', async (req, res) => {
     try {
         const zipCode = typeof req.query.zipCode === 'string' ? req.query.zipCode : undefined;
-        const filter = { status: 'approved', $and: [PAID_OR_COMPED] };
+        const filter = { status: 'approved', $and: [liveFilter()] };
         let origin = null;
 
         if (zipCode) {
@@ -242,7 +240,7 @@ router.put('/me', protect, authorize('detailer'), listingRules(false), validate,
 // @access  Public
 router.get('/:id', [param('id').isMongoId().withMessage('Invalid detailer')], validate, async (req, res) => {
     try {
-        const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [PAID_OR_COMPED] })
+        const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [liveFilter()] })
             .select(PRIVATE_FIELDS)
             .populate('reviews.user', 'name');
 
@@ -366,7 +364,7 @@ router.post(
     validate,
     async (req, res) => {
         try {
-            const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [PAID_OR_COMPED] });
+            const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [liveFilter()] });
             if (!detailer) {
                 return res.status(404).json({ success: false, error: 'Detailer not found' });
             }
