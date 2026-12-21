@@ -120,13 +120,16 @@ app.use((err, req, res, next) => {
 // Start server (skipped when the file is imported by tests)
 if (require.main === module) {
     const PORT = process.env.PORT || 5000;
+    const emailSender = require('./services/campaignSender');
     const server = app.listen(PORT, () => {
+        emailSender.start(); // finishes any email blasts that were interrupted by a restart
         console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
         console.log(`CORS enabled for: ${[...allowedOrigins].join(', ')}`);
     });
 
     process.on('SIGTERM', () => {
         console.log('SIGTERM received: closing HTTP server');
+        emailSender.stop(); // stop starting new batches; the next server picks the send up
         server.close(() => console.log('HTTP server closed'));
     });
 }

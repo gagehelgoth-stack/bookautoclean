@@ -15,7 +15,10 @@ const campaignSchema = new Schema({
     recipientCount: { type: Number, default: 0 },
     sentCount: { type: Number, default: 0 },
     failedCount: { type: Number, default: 0 },
-    sentAt: Date
+    sentAt: Date,
+    // While a server is working on this email it holds a short lease; if the server stops, the lease runs out
+    // and the next sweep picks the send up again.
+    leaseUntil: Date
 }, { timestamps: true });
 
 module.exports = mongoose.model('Campaign', campaignSchema);

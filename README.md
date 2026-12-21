@@ -87,3 +87,8 @@ Pages: `login.html`, `dashboard.html` (detailers), `account.html` (car owners), 
 **Required server settings:** `MONGODB_URI`, `JWT_SECRET` (32+ random characters), `SITE_URL`, `PUBLIC_API_URL`, `SITES_BASE_URL`, `NODE_ENV=production`. Then set `window.BAC_API_BASE` in `assets/js/config.js` to the server address.
 
 **Pause, cancel, update card.** Each month is charged at the start of the month. Detailers manage this in the dashboard (Billing tab): pausing (1 to `MAX_PAUSE_MONTHS`, default 3) and cancelling take effect when the month already paid for ends, with no refunds, and a paused listing is hidden and not charged until the resume date. Cancelling while paused ends the subscription at once. Ending a pause early charges a full month today. The card, email and receipts page is Stripe's customer portal, set up in code with cancel and plan changes turned off, so these rules always apply.
+
+
+## Email sending and restarts
+
+Every email blast writes a recipient list first. Sending works through that list in batches of 100, holds a short lease so only one server sends a given blast, and uses an idempotency key with Resend so a retry after a crash never double-sends. If the server restarts mid-send, a sweep every 60 seconds picks it back up where it stopped. Addresses are tried up to 3 times before being marked failed, and anyone who unsubscribes mid-send is skipped.

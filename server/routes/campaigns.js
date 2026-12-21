@@ -1,13 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { Campaign, Contact, Click, Site } = require('../models');
+const { Campaign, Contact, Click, Site, CampaignRecipient } = require('../models');
+const sender = require('../services/campaignSender');
 const { protect, authorize } = require('../middleware/auth');
 const withDetailer = require('../middleware/withDetailer');
 const mailer = require('../services/mailer');
 const templates = require('../services/emailTemplates');
 const { renderCampaignEmail } = require('../services/emailRenderer');
 const { safeHttps } = require('../services/siteRenderer');
-const { sign, publicBase } = require('../services/signing');
+const { publicBase } = require('../services/signing');
 
 router.use(protect, authorize('detailer'), withDetailer);
 
@@ -189,32 +190,6 @@ router.post('/:id/test', async (req, res) => {
     }
 });
 
-// Sends in batches of 100. Runs in the background after the request has returned.
-async function deliver(campaign, detailer, contacts, color) {
-    const base = publicBase();
-    const replyTo = (detailer.emailSettings && detailer.emailSettings.replyTo) || undefined;
-    let sent = 0, failed = 0;
-    for (let i = 0; i < contacts.length; i += 100) {
-        const chunk = contacts.slice(i, i + 100);
-        const messages = chunk.map(ct => {
-            const cid = String(campaign._id), tid = String(ct._id);
-            const unsub = `${base}/u/${tid}.${sign('u', tid)}`;
-            const m = renderCampaignEmail({
-                campaign, detailer, contact: ct, brandColor: color, unsubscribeUrl: unsub,
-                trackUrl: idx => `${base}/t/c/${cid}/${tid}/${idx}/${sign('c', cid, tid, idx)}`
-            });
-            return { to: ct.email, subject: m.subject, html: m.html, text: m.text, fromName: detailer.businessName, replyTo,
-                headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
-        });
-        try {
-            const r = await mailer.sendBatch(messages);
-            if (r.ok) sent += chunk.length; else failed += chunk.length;
-        } catch (e) { failed += chunk.length; }
-        await Campaign.updateOne({ _id: campaign._id }, { $set: { sentCount: sent, failedCount: failed } });
-    }
-    await Campaign.updateOne({ _id: campaign._id }, { $set: { status: sent === 0 ? 'failed' : 'sent', sentAt: new Date(), sentCount: sent, failedCount: failed } });
-}
-
 // @route   POST /api/campaigns/:id/send   (to every customer who has not unsubscribed)
 router.post('/:id/send', async (req, res) => {
     try {
@@ -237,9 +212,11 @@ router.post('/:id/send', async (req, res) => {
         const locked = await Campaign.findOneAndUpdate({ _id: c._id, detailer: req.detailer._id, status: 'draft' }, { $set: { status: 'sending', recipientCount: contacts.length, sentCount: 0, failedCount: 0 } }, { new: true });
         if (!locked) return res.status(409).json({ success: false, error: 'This email is already being sent.' });
 
-        const color = await brandColor(req.detailer._id);
+        // Write down exactly who gets this email. Sending then works through this list and can resume after a restart.
+        await CampaignRecipient.insertMany(contacts.map(ct => ({ campaign: c._id, contact: ct._id, email: ct.email, name: ct.name || '' })), { ordered: false });
+
         res.status(202).json({ success: true, message: `Sending to ${contacts.length} customers`, recipientCount: contacts.length });
-        deliver(locked, req.detailer, contacts, color).catch(e => console.error('Deliver error:', e.message));
+        sender.deliver(c._id).catch(e => console.error('Deliver error:', e.message));
     } catch (error) {
         console.error('Send campaign error:', error);
         res.status(500).json({ success: false, error: 'Server error sending email' });
@@ -247,4 +224,3 @@ router.post('/:id/send', async (req, res) => {
 });
 
 module.exports = router;
-module.exports.deliver = deliver;

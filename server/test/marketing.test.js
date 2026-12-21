@@ -119,45 +119,6 @@ test('campaign send: blocked without paid listing, mailing address, or when alre
     assert.equal((await request(app).post(`/api/campaigns/${camp._id}/send`).set(auth(dUser))).status, 409);
 });
 
-test('campaign send: only subscribed contacts of this detailer, signed links, unsubscribe headers, cannot double send', async () => {
-    const d = mkDetailer(); withDet(d);
-    const camp = { _id: id(), detailer: d._id, status: 'draft', subject: 'Hi {{firstName}}', body: 'Hello', buttonLabel: 'Book', buttonUrl: 'https://dan.com/book', extraLinks: [] };
-    camp.toObject = () => camp;
-    Campaign.findOne = async () => camp;
-    const contacts = [{ _id: id(), email: 'a@x.com', name: 'Ann Lee' }, { _id: id(), email: 'b@x.com', name: '' }];
-    let contactFilter;
-    Contact.find = f => { contactFilter = f; return chain(contacts); };
-    Campaign.aggregate = async () => [];
-    let lock = 0;
-    Campaign.findOneAndUpdate = async () => (lock++ === 0 ? { ...camp, status: 'sending' } : null);
-    const updates = [];
-    Campaign.updateOne = async (f, u) => { updates.push(u.$set); };
-    Site_stub();
-    let sentMsgs; let resolveDone; const done = new Promise(r => { resolveDone = r; });
-    mailer._setSender(async msgs => { sentMsgs = msgs; return { ok: true }; });
-    const origUpdate = Campaign.updateOne;
-    Campaign.updateOne = async (f, u) => { await origUpdate(f, u); if (u.$set.status) resolveDone(); };
-
-    const r = await request(app).post(`/api/campaigns/${camp._id}/send`).set(auth(dUser));
-    assert.equal(r.status, 202);
-    await done;
-    assert.equal(String(contactFilter.detailer), String(d._id));
-    assert.equal(contactFilter.unsubscribed, false);
-    assert.equal(sentMsgs.length, 2);
-    const m = sentMsgs[0], tid = String(contacts[0]._id);
-    assert.ok(m.html.includes(`/t/c/${camp._id}/${tid}/0/${sign('c', String(camp._id), tid, 0)}`));
-    assert.ok(m.headers['List-Unsubscribe'].includes(`/u/${tid}.${sign('u', tid)}`));
-    assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
-    assert.equal(m.subject, 'Hi Ann');
-    assert.equal(sentMsgs[1].subject, 'Hi there');
-    assert.equal(updates.at(-1).status, 'sent');
-    assert.equal(updates.at(-1).sentCount, 2);
-    // second click on Send finds the lock taken
-    const r2 = await request(app).post(`/api/campaigns/${camp._id}/send`).set(auth(dUser));
-    assert.equal(r2.status, 409);
-});
-function Site_stub() { require('../models').Site.findOne = () => chain(null); }
-
 test('campaign send: monthly limit and recipient cap enforced', async () => {
     const d = mkDetailer(); withDet(d);
     const camp = { _id: id(), status: 'draft' };

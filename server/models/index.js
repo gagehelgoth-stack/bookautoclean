@@ -9,6 +9,7 @@ const Contact = require('./Contact');
 const Campaign = require('./Campaign');
 const TrackedLink = require('./TrackedLink');
 const Click = require('./Click');
+const CampaignRecipient = require('./CampaignRecipient');
 
 module.exports = {
     User,
@@ -20,5 +21,6 @@ module.exports = {
     Contact,
     Campaign,
     TrackedLink,
-    Click
+    Click,
+    CampaignRecipient
 };
