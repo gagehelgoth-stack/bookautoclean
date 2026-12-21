@@ -5,6 +5,7 @@ const { Site, Detailer, Media } = require('../models');
 const { protect, authorize } = require('../middleware/auth');
 const { renderSite, TEMPLATES, PAYMENT_LABELS, SOCIAL_LABELS } = require('../services/siteRenderer');
 const { sanitizeSite, slugify, slugProblem, PAYMENT_PATTERNS } = require('../services/siteValidation');
+const { builderPrices, listingCents, priceFor } = require('../services/pricing');
 
 const plain = d => (d && typeof d.toObject === 'function' ? d.toObject() : d);
 const PAID_OR_COMPED = {
@@ -46,8 +47,8 @@ router.get('/config', (req, res) => {
             templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, name: t.name, primary: t.primary, accent: t.accent })),
             payments: Object.entries(PAYMENT_LABELS).map(([id, label]) => ({ id, label, needsHandle: !!PAYMENT_PATTERNS[id].re, hint: PAYMENT_PATTERNS[id].hint })),
             socials: Object.entries(SOCIAL_LABELS).map(([id, label]) => ({ id, label })),
-            builderPriceCents: Number(process.env.BUILDER_PRICE_CENTS || 2000),
-            listingPriceCents: Number(process.env.LISTING_PRICE_CENTS || 300)
+            builderPrices: builderPrices(),
+            listingPriceCents: listingCents()
         }
     });
 });
@@ -149,7 +150,7 @@ router.get('/me/preview', async (req, res) => {
 });
 
 // @route   POST /api/sites/me/publish   { published: true|false, acceptTerms: true }
-// @desc    Publishing needs the one-time $20 builder fee (or a comp from the site owner).
+// @desc    Publishing needs the one-time website fee for the chosen template (or a comp from the site owner).
 router.post('/me/publish', async (req, res) => {
     try {
         const detailer = await Detailer.findOne({ userId: req.user._id });
@@ -159,8 +160,10 @@ router.post('/me/publish', async (req, res) => {
 
         const publish = req.body && req.body.published === true;
         if (publish) {
-            const paid = detailer.billing && (detailer.billing.builderPaidAt || detailer.billing.comped);
-            if (!paid) return res.status(402).json({ success: false, error: 'Publishing needs the one-time website fee.' });
+            const b = detailer.billing || {};
+            if (!(b.comped || (b.builderPaidCents || 0) >= priceFor(site.template))) {
+                return res.status(402).json({ success: false, error: 'Publishing needs the one-time website fee for your chosen template.' });
+            }
             if (!(req.body.acceptTerms === true || site.termsAcceptedAt)) {
                 return res.status(400).json({ success: false, error: 'Please confirm the publishing terms first.' });
             }

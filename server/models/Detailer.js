@@ -116,6 +116,8 @@ const detailerSchema = new mongoose.Schema({
         currentPeriodEnd: Date,
         cancelAtPeriodEnd: { type: Boolean, default: false },
         builderPaidAt: Date,
+        // Total paid for the website. Publishing needs this to cover the chosen template's price.
+        builderPaidCents: { type: Number, default: 0 },
         // Set by the site owner (admin) for free listings, such as Detail Cartel
         comped: { type: Boolean, default: false }
     },

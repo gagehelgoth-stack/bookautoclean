@@ -76,7 +76,7 @@ To point your Microsoft 365 domain to this site:
 
 Pages: `login.html`, `dashboard.html` (detailers), `account.html` (car owners), `admin.html` (site owner).
 
-**Money.** Book Auto Clean charges detailers through Stripe Checkout: a monthly listing (`LISTING_PRICE_CENTS`, default 300) and a one-time website fee (`BUILDER_PRICE_CENTS`, default 2000). Card numbers never touch this server. Customers pay detailers directly (Cash App, Venmo, PayPal and others); the site only shows links and usernames and never processes those payments.
+**Money.** Book Auto Clean charges detailers through Stripe Checkout: a monthly listing (`LISTING_PRICE_CENTS`, default 300) and a one-time website fee that depends on the template: Essential `BUILDER_PRICE_ESSENTIAL_CENTS` (2000), Pro `BUILDER_PRICE_PRO_CENTS` (2700), Luxury `BUILDER_PRICE_LUXURY_CENTS` (3000). Upgrading to a higher template later charges only the difference. Card numbers never touch this server. Customers pay detailers directly (Cash App, Venmo, PayPal and others); the site only shows links and usernames and never processes those payments.
 
 **Stripe setup.** Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Create a webhook endpoint at `<server>/api/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. In the Stripe Dashboard turn on customer emails for successful payments and for invoices, so detailers get receipts.
 

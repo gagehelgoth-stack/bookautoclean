@@ -4,6 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { Detailer, Site } = require('../models');
+const { builderPrices, listingCents, priceFor } = require('../services/pricing');
 const { protect, authorize } = require('../middleware/auth');
 
 let stripeClient = null;
@@ -18,8 +19,6 @@ function getStripe() {
     return stripeClient;
 }
 
-const listingCents = () => Number(process.env.LISTING_PRICE_CENTS || 300);
-const builderCents = () => Number(process.env.BUILDER_PRICE_CENTS || 2000);
 const siteUrl = () => (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 const LIVE_STATUSES = ['active', 'trialing'];
@@ -74,7 +73,11 @@ async function webhook(req, res) {
             const paid = obj.payment_status === 'paid' || obj.payment_status === 'no_payment_required';
             if (detailerId && paid) {
                 const set = { 'billing.stripeCustomerId': obj.customer };
-                if (kind === 'builder') set['billing.builderPaidAt'] = new Date();
+                if (kind === 'builder') {
+                    set['billing.builderPaidAt'] = new Date();
+                    const total = parseInt(obj.metadata.totalCents, 10);
+                    if (Number.isFinite(total) && total > 0) set['billing.builderPaidCents'] = total;
+                }
                 if (kind === 'listing') { set['billing.subscriptionId'] = obj.subscription; set['billing.subscriptionStatus'] = 'active'; }
                 await Detailer.updateOne({ _id: detailerId }, { $set: set });
             }
@@ -100,6 +103,9 @@ router.get('/status', handle(async (req, res) => {
     const d = await myDetailer(req);
     if (!d) return res.status(404).json({ success: false, error: 'Create your business listing first' });
     const b = d.billing || {};
+    const site = await Site.findOne({ detailer: d._id }).select('template');
+    const template = site ? site.template : 'essential';
+    const paid = b.builderPaidCents || 0;
     res.json({
         success: true,
         data: {
@@ -108,12 +114,15 @@ router.get('/status', handle(async (req, res) => {
             subscriptionStatus: b.subscriptionStatus || 'none',
             currentPeriodEnd: b.currentPeriodEnd,
             cancelAtPeriodEnd: !!b.cancelAtPeriodEnd,
-            builderPaid: !!b.builderPaidAt,
+            builderPaid: b.comped === true || paid >= priceFor(template),
+            builderPaidCents: paid,
+            builderTemplate: template,
+            builderDueCents: b.comped ? 0 : Math.max(priceFor(template) - paid, 0),
+            builderPrices: builderPrices(),
             listingStatus: d.status,
             siteSlug: d.siteSlug,
             paymentsConfigured: !!process.env.STRIPE_SECRET_KEY,
-            listingPriceCents: listingCents(),
-            builderPriceCents: builderCents()
+            listingPriceCents: listingCents()
         }
     });
 }));
@@ -147,13 +156,21 @@ router.post('/listing-checkout', handle(async (req, res) => {
 }));
 
 // @route   POST /api/billing/builder-checkout
-// @desc    Pay the one-time website fee. Returns a Stripe Checkout URL.
+// @desc    Pay for the website. The price depends on the chosen template; if you already paid for a
+//          cheaper one you pay only the difference. Returns a Stripe Checkout URL.
 router.post('/builder-checkout', handle(async (req, res) => {
     const d = await myDetailer(req);
     if (!d) return res.status(404).json({ success: false, error: 'Create your business listing first' });
     if (d.status === 'suspended') return res.status(403).json({ success: false, error: 'Your listing is suspended. Contact Book Auto Clean.' });
-    if (d.billing && (d.billing.builderPaidAt || d.billing.comped)) return res.status(409).json({ success: false, error: 'Your website is already unlocked' });
-    if (!(await Site.exists({ detailer: d._id }))) return res.status(400).json({ success: false, error: 'Build and save your website first' });
+    if (d.billing && d.billing.comped) return res.status(409).json({ success: false, error: 'Your website is already unlocked' });
+    const site = await Site.findOne({ detailer: d._id }).select('template');
+    if (!site) return res.status(400).json({ success: false, error: 'Build and save your website first' });
+
+    const total = priceFor(site.template);
+    const paid = (d.billing && d.billing.builderPaidCents) || 0;
+    const due = total - paid;
+    if (due <= 0) return res.status(409).json({ success: false, error: 'Your website is already unlocked' });
+    const names = { essential: 'Essential', pro: 'Pro', luxury: 'Luxury' };
 
     const stripe = getStripe();
     const session = await stripe.checkout.sessions.create({
@@ -161,15 +178,18 @@ router.post('/builder-checkout', handle(async (req, res) => {
         line_items: [{
             quantity: 1,
             price_data: {
-                currency: 'usd', unit_amount: builderCents(),
-                product_data: { name: 'Book Auto Clean website', description: 'One-time fee to publish your own website.' }
+                currency: 'usd', unit_amount: due,
+                product_data: {
+                    name: `Book Auto Clean website: ${names[site.template] || 'Essential'} template`,
+                    description: paid > 0 ? 'Upgrade to a higher template (difference only).' : 'One-time fee to publish your own website.'
+                }
             }
         }],
         ...(d.billing && d.billing.stripeCustomerId ? { customer: d.billing.stripeCustomerId } : { customer_email: req.user.email }),
         invoice_creation: { enabled: true },
         payment_intent_data: { receipt_email: req.user.email },
         client_reference_id: String(d._id),
-        metadata: { detailerId: String(d._id), kind: 'builder' },
+        metadata: { detailerId: String(d._id), kind: 'builder', totalCents: String(total), template: site.template },
         success_url: `${siteUrl()}/dashboard.html?billing=builder-success`,
         cancel_url: `${siteUrl()}/dashboard.html?billing=cancelled`
     });

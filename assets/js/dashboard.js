@@ -113,7 +113,7 @@
         TABS.forEach(function (x) {
             t.appendChild(E('button', { type: 'button', role: 'tab', 'aria-selected': S.tab === x[0], text: x[1], onclick: function () {
                 if (!S.det && x[0] !== 'business') return notice('Save your business details first.', 'info');
-                saveNowIfDirty().then(function () { S.tab = x[0]; renderTabs(); renderPanel(); });
+                saveNowIfDirty().then(function () { return x[0] === 'billing' ? refreshBilling() : null; }).then(function () { S.tab = x[0]; render(); });
             } }));
         });
     }
@@ -128,7 +128,7 @@
             step('1. Business details', !!d, 'Name, zip code and services.', 'business'),
             step('2. Approval', d && d.status === 'approved', d && d.status === 'suspended' ? 'Your listing is suspended. Contact Book Auto Clean.' : 'We review new listings. This is quick.', null),
             step('3. Start your listing', b.listingActive, b.comped ? 'Free listing from Book Auto Clean.' : 'Just ' + money(b.listingPriceCents || 300) + ' a month. Cancel anytime.', 'billing'),
-            step('4. Your website (optional)', b.siteSlug, 'Design it free. Pay ' + money(b.builderPriceCents || 2000) + ' once to publish.', 'website')));
+            step('4. Your website (optional)', b.siteSlug, 'Design it free. Pay once to publish: ' + money(S.cfg.builderPrices.essential) + ' Essential, ' + money(S.cfg.builderPrices.pro) + ' Pro, ' + money(S.cfg.builderPrices.luxury) + ' Luxury.', 'website')));
     }
     function renderPanel() {
         var p = $('panels'); p.textContent = '';
@@ -243,11 +243,12 @@
         var blurbs = { essential: 'Clean and bright. Simple and easy to read.', pro: 'Bold and modern. Strong headlines and color.', luxury: 'Dark and elegant. For high-end detailing.' };
         S.cfg.templates.forEach(function (x) {
             var r = E('input', { type: 'radio', name: 'tpl', value: x.id }); r.checked = s.template === x.id;
-            var lab = E('label', { class: s.template === x.id ? 'on' : '' }, E('div', { class: 'sw' }, E('i', { style: 'background:' + x.primary }), E('i', { style: 'background:' + x.accent })), r, E('span', { text: ' ' + x.name }), E('small', { text: blurbs[x.id] }));
+            var lab = E('label', { class: s.template === x.id ? 'on' : '' }, E('div', { class: 'sw' }, E('i', { style: 'background:' + x.primary }), E('i', { style: 'background:' + x.accent })), r, E('span', { text: ' ' + x.name + ' - ' + money(S.cfg.builderPrices[x.id]) + ' one time' }), E('small', { text: blurbs[x.id] }));
             r.addEventListener('change', function () { s.template = x.id; Array.prototype.forEach.call(tpl.children, function (n) { n.className = ''; }); lab.className = 'on'; markDirty(); });
             tpl.appendChild(lab);
         });
         t.appendChild(tpl);
+        t.appendChild(E('p', { class: 'hint', text: 'Design for free. You pay the one-time price of your template when you publish. Switch to a higher template later and you only pay the difference.' }));
         t.appendChild(E('div', { class: 'row' }, field('Main color', colorInput(s.theme, 'primary', '#0B2D63'), 'Header and hero background.'), field('Accent color', colorInput(s.theme, 'accent', '#00B4F0'), 'Buttons and highlights.'),
             field('Font style', select(s.theme, 'font', [['modern', 'Modern'], ['classic', 'Classic serif'], ['bold', 'Bold']], markDirty))));
         t.appendChild(btn('Reset colors to template', function () { s.theme.primary = ''; s.theme.accent = ''; markDirty(); renderPanel(); }, 'small ghost'));
@@ -572,11 +573,14 @@
         else if (!b.comped) l.appendChild(btn('Manage card, receipts or cancel', function () { go('/api/billing/portal', m); }, 'ghost'));
         p.appendChild(l);
 
-        var w = card('Your Book Auto Clean website: ' + money(b.builderPriceCents) + ' one time', 'Build it free. Pay once to publish. It stays live while your listing is active.');
+        var tName = { essential: 'Essential', pro: 'Pro', luxury: 'Luxury' }[b.builderTemplate] || 'Essential';
+        var w = card('Your Book Auto Clean website: ' + tName + ' template', 'Build it free. Pay once to publish. It stays live while your listing is active.');
         var site = S.site;
-        if (!(b.builderPaid || b.comped)) {
-            w.appendChild(E('p', {}, E('span', { class: 'pill todo', text: 'Not unlocked' })));
-            w.appendChild(btn('Unlock publishing: ' + money(b.builderPriceCents), function () { saveNowIfDirty().then(function () { go('/api/billing/builder-checkout', m); }); }, 'navy'));
+        if (!b.builderPaid) {
+            var upgrade = b.builderPaidCents > 0;
+            w.appendChild(E('p', {}, E('span', { class: 'pill todo', text: upgrade ? 'Upgrade needed' : 'Not unlocked' })));
+            w.appendChild(E('p', { class: 'hint', text: upgrade ? 'You already paid ' + money(b.builderPaidCents) + '. The ' + tName + ' template costs ' + money(b.builderPrices[b.builderTemplate]) + ', so you pay the ' + money(b.builderDueCents) + ' difference.' : 'The ' + tName + ' template is a one-time ' + money(b.builderDueCents) + '. Switch template in the builder to change the price.' }));
+            w.appendChild(btn((upgrade ? 'Pay the difference: ' : 'Unlock publishing: ') + money(b.builderDueCents), function () { saveNowIfDirty().then(function () { go('/api/billing/builder-checkout', m); }); }, 'navy'));
         } else {
             var ack = { terms: !!site.termsAcceptedAt };
             w.appendChild(E('p', {}, E('span', { class: 'pill ' + (site.published ? 'done' : 'todo'), text: site.published ? 'Published' : 'Ready to publish' })));

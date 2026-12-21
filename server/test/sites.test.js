@@ -145,12 +145,12 @@ test('sites: save creates site with auto slug and ignores published flag', async
 });
 
 test('sites: cannot publish until the website fee is paid; terms required', async () => {
-    const unpaid = detailerDoc(); const site = { slug: 'dan', published: false, save: async () => {} };
+    const unpaid = detailerDoc(); const site = { slug: 'dan', template: 'essential', published: false, save: async () => {} };
     const od = Detailer.findOne, os = Site.findOne;
     Detailer.findOne = async () => unpaid; Site.findOne = async () => site;
     let r = await request(app).post('/api/sites/me/publish').set(auth(detUser)).send({ published: true, acceptTerms: true });
     assert.equal(r.status, 402);
-    const paid = detailerDoc({ billing: { builderPaidAt: new Date() } });
+    const paid = detailerDoc({ billing: { builderPaidCents: 2000 } });
     Detailer.findOne = async () => paid;
     r = await request(app).post('/api/sites/me/publish').set(auth(detUser)).send({ published: true });
     assert.equal(r.status, 400);
@@ -224,21 +224,52 @@ test('billing: listing checkout is a $3/month subscription with the right metada
     assert.ok(args.success_url.startsWith('https://bookautoclean.com/'));
 });
 
-test('billing: builder checkout is a $20 one-time payment with a receipt email; blocked when already paid', async () => {
-    const d = detailerDoc(); let args;
-    billing._setStripe({ checkout: { sessions: { create: async a => { args = a; return { url: 'https://checkout.stripe.com/y' }; } } } });
-    const od = Detailer.findOne, oe = Site.exists;
-    Detailer.findOne = async () => d; Site.exists = async () => ({ _id: 1 });
-    let r = await request(app).post('/api/billing/builder-checkout').set(auth(detUser));
+test('billing: builder price depends on template ($20 / $27 / $30) and receipt email is set', async () => {
+    const od = Detailer.findOne, os = Site.findOne;
+    for (const [template, cents] of [['essential', 2000], ['pro', 2700], ['luxury', 3000]]) {
+        let args;
+        billing._setStripe({ checkout: { sessions: { create: async a => { args = a; return { url: 'https://checkout.stripe.com/y' }; } } } });
+        Detailer.findOne = async () => detailerDoc(); Site.findOne = () => chain({ template });
+        const r = await request(app).post('/api/billing/builder-checkout').set(auth(detUser));
+        assert.equal(r.status, 200, template);
+        assert.equal(args.mode, 'payment');
+        assert.equal(args.line_items[0].price_data.unit_amount, cents, template);
+        assert.equal(args.metadata.totalCents, String(cents));
+        assert.equal(args.payment_intent_data.receipt_email, 'dan@x.com');
+        assert.equal(args.invoice_creation.enabled, true);
+    }
+    Detailer.findOne = od; Site.findOne = os;
+});
+
+test('billing: upgrading charges only the difference; already covered is blocked; price cannot come from the request', async () => {
+    const od = Detailer.findOne, os = Site.findOne; let args;
+    billing._setStripe({ checkout: { sessions: { create: async a => { args = a; return { url: 'u' }; } } } });
+    Site.findOne = () => chain({ template: 'luxury' });
+    Detailer.findOne = async () => detailerDoc({ billing: { builderPaidCents: 2000 } });
+    let r = await request(app).post('/api/billing/builder-checkout').set(auth(detUser)).send({ amount: 1, template: 'essential', unit_amount: 1 });
     assert.equal(r.status, 200);
-    assert.equal(args.mode, 'payment');
-    assert.equal(args.line_items[0].price_data.unit_amount, 2000);
-    assert.equal(args.payment_intent_data.receipt_email, 'dan@x.com');
-    assert.equal(args.invoice_creation.enabled, true);
-    Detailer.findOne = async () => detailerDoc({ billing: { builderPaidAt: new Date() } });
+    assert.equal(args.line_items[0].price_data.unit_amount, 1000);   // $30 - $20 already paid
+    assert.equal(args.metadata.totalCents, '3000');
+    Detailer.findOne = async () => detailerDoc({ billing: { builderPaidCents: 3000 } });
     r = await request(app).post('/api/billing/builder-checkout').set(auth(detUser));
-    Detailer.findOne = od; Site.exists = oe;
     assert.equal(r.status, 409);
+    Site.findOne = () => chain({ template: 'pro' });                  // downgrade after paying luxury: still covered
+    assert.equal((await request(app).post('/api/billing/builder-checkout').set(auth(detUser))).status, 409);
+    Detailer.findOne = od; Site.findOne = os;
+});
+
+test('publish: paying for essential does not unlock pro or luxury', async () => {
+    const od = Detailer.findOne, os = Site.findOne;
+    const d = detailerDoc({ billing: { builderPaidCents: 2000 } });
+    Detailer.findOne = async () => d;
+    const mk = template => ({ slug: 'dan', template, published: false, save: async () => {} });
+    Site.findOne = async () => mk('pro');
+    assert.equal((await request(app).post('/api/sites/me/publish').set(auth(detUser)).send({ published: true, acceptTerms: true })).status, 402);
+    Site.findOne = async () => mk('luxury');
+    assert.equal((await request(app).post('/api/sites/me/publish').set(auth(detUser)).send({ published: true, acceptTerms: true })).status, 402);
+    Site.findOne = async () => mk('essential');
+    assert.equal((await request(app).post('/api/sites/me/publish').set(auth(detUser)).send({ published: true, acceptTerms: true })).status, 200);
+    Detailer.findOne = od; Site.findOne = os;
 });
 
 test('billing: price cannot be changed from the request', async () => {
@@ -259,7 +290,7 @@ test('billing webhook: rejects bad signatures, applies paid events', async () =>
     const dId = String(id());
     const events = [
         { type: 'checkout.session.completed', data: { object: { payment_status: 'paid', customer: 'cus_1', subscription: 'sub_1', metadata: { kind: 'listing', detailerId: dId } } } },
-        { type: 'checkout.session.completed', data: { object: { payment_status: 'paid', customer: 'cus_1', metadata: { kind: 'builder', detailerId: dId } } } },
+        { type: 'checkout.session.completed', data: { object: { payment_status: 'paid', customer: 'cus_1', metadata: { kind: 'builder', detailerId: dId, totalCents: '2700' } } } },
         { type: 'checkout.session.completed', data: { object: { payment_status: 'unpaid', customer: 'cus_1', metadata: { kind: 'builder', detailerId: dId } } } },
         { type: 'customer.subscription.updated', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'past_due', cancel_at_period_end: false, current_period_end: 1800000000, metadata: { detailerId: dId } } } },
         { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled', metadata: { detailerId: dId } } } }
@@ -274,15 +305,20 @@ test('billing webhook: rejects bad signatures, applies paid events', async () =>
     assert.equal(updates.length, 4); // unpaid session ignored
     assert.equal(updates[0][1].$set['billing.subscriptionStatus'], 'active');
     assert.ok(updates[1][1].$set['billing.builderPaidAt'] instanceof Date);
+    assert.equal(updates[1][1].$set['billing.builderPaidCents'], 2700);
     assert.equal(updates[2][1].$set['billing.subscriptionStatus'], 'past_due');
     assert.equal(updates[3][1].$set['billing.subscriptionStatus'], 'canceled');
 });
 
 test('billing: status never exposes stripe ids', async () => {
-    const od = Detailer.findOne;
-    Detailer.findOne = async () => detailerDoc({ billing: { stripeCustomerId: 'cus_secret', subscriptionId: 'sub_secret', subscriptionStatus: 'active' } });
+    const od = Detailer.findOne, os = Site.findOne;
+    Detailer.findOne = async () => detailerDoc({ billing: { stripeCustomerId: 'cus_secret', subscriptionId: 'sub_secret', subscriptionStatus: 'active', builderPaidCents: 2000 } });
+    Site.findOne = () => chain({ template: 'luxury' });
     const r = await request(app).get('/api/billing/status').set(auth(detUser));
-    Detailer.findOne = od;
+    Detailer.findOne = od; Site.findOne = os;
+    assert.equal(r.body.data.builderPaid, false);
+    assert.equal(r.body.data.builderDueCents, 1000);
+    assert.deepEqual(r.body.data.builderPrices, { essential: 2000, pro: 2700, luxury: 3000 });
     assert.equal(r.body.data.listingActive, true);
     assert.equal(JSON.stringify(r.body).includes('secret'), false);
 });
