@@ -490,13 +490,18 @@
                 return;
             }
             showStatus('Searching near ' + zip + '...', false);
+            // The server can be asleep after quiet periods; tell people it is waking up so it does not look broken
+            var wake = setTimeout(function () {
+                showStatus('Waking up the search, one moment. This can take up to a minute the first time.', false);
+            }, 3000);
             fetch(API_BASE + '/api/detailers?zipCode=' + encodeURIComponent(zip))
                 .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
                 .then(function (r) {
+                    clearTimeout(wake);
                     if (!r.ok) { showStatus(r.body.error || 'Something went wrong. Try again.', true); return; }
                     renderResults(r.body);
                 })
-                .catch(function () { showStatus('We could not reach the search service. Try again in a moment.', true); });
+                .catch(function () { clearTimeout(wake); showStatus('We could not reach the search service. Try again in a moment.', true); });
         });
     </script>
 </body>
