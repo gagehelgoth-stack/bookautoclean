@@ -3,10 +3,22 @@ const User = require('./User');
 const Detailer = require('./Detailer');
 const Booking = require('./Booking');
 const Availability = require('./Availability');
+const Site = require('./Site');
+const Media = require('./Media');
+const Contact = require('./Contact');
+const Campaign = require('./Campaign');
+const TrackedLink = require('./TrackedLink');
+const Click = require('./Click');
 
 module.exports = {
     User,
     Detailer,
     Booking,
-    Availability
+    Availability,
+    Site,
+    Media,
+    Contact,
+    Campaign,
+    TrackedLink,
+    Click
 };

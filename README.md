@@ -71,3 +71,17 @@ To point your Microsoft 365 domain to this site:
 - Database: MongoDB (planned)
 - Hosting: GitHub Pages → Custom hosting
 - Payments: Stripe Connect
+
+## Detailer features (accounts, website builder, billing, customers, email)
+
+Pages: `login.html`, `dashboard.html` (detailers), `account.html` (car owners), `admin.html` (site owner).
+
+**Money.** Book Auto Clean charges detailers through Stripe Checkout: a monthly listing (`LISTING_PRICE_CENTS`, default 300) and a one-time website fee (`BUILDER_PRICE_CENTS`, default 2000). Card numbers never touch this server. Customers pay detailers directly (Cash App, Venmo, PayPal and others); the site only shows links and usernames and never processes those payments.
+
+**Stripe setup.** Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Create a webhook endpoint at `<server>/api/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. In the Stripe Dashboard turn on customer emails for successful payments and for invoices, so detailers get receipts.
+
+**Email.** Set `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` (an address on a domain verified in Resend) and `PUBLIC_API_URL` (this server's public address; used in tracked and unsubscribe links).
+
+**Who sees what.** Each detailer only sees their own customers. The owner sees all of them in `admin.html`. Make yourself owner with `node scripts/make-admin.js you@example.com`. Use the admin page to approve listings and to give a free listing (comp), for example to Detail Cartel.
+
+**Required server settings:** `MONGODB_URI`, `JWT_SECRET` (32+ random characters), `SITE_URL`, `PUBLIC_API_URL`, `SITES_BASE_URL`, `NODE_ENV=production`. Then set `window.BAC_API_BASE` in `assets/js/config.js` to the server address.

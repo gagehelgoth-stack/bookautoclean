@@ -7,7 +7,13 @@ const { protect, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
 // Fields customers must never see
-const PRIVATE_FIELDS = '-userId -commissionRate -paymentMethods -__v -location.address';
+const PRIVATE_FIELDS = '-userId -billing -emailSettings -__v -location.address';
+
+// A listing is public only when it is approved AND paid for (or comped by the site owner)
+const PAID_OR_COMPED = {
+    $or: [{ 'billing.comped': true }, { 'billing.subscriptionStatus': { $in: ['active', 'trialing'] } }]
+};
+const siteUrlFor = slug => (slug ? `${process.env.SITES_BASE_URL || ''}/s/${slug}` : undefined);
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
@@ -108,7 +114,7 @@ async function ownsDetailer(req, res, next) {
 router.get('/', async (req, res) => {
     try {
         const zipCode = typeof req.query.zipCode === 'string' ? req.query.zipCode : undefined;
-        const filter = { status: 'approved' };
+        const filter = { status: 'approved', $and: [PAID_OR_COMPED] };
         let origin = null;
 
         if (zipCode) {
@@ -149,6 +155,7 @@ router.get('/', async (req, res) => {
             data = detailers
                 .map(d => {
                     const o = d.toObject();
+                    o.siteUrl = siteUrlFor(o.siteSlug);
                     const servesZip = (o.serviceArea || []).includes(zipCode);
                     const dist = servesZip ? 0 : zipcodes.distance(zipCode, o.location.zipCode);
                     o.distanceMiles = typeof dist === 'number' ? Math.round(dist) : null;
@@ -203,7 +210,7 @@ router.post('/', protect, authorize('detailer'), listingRules(true), validate, a
 // @access  Private (detailer)
 router.get('/me', protect, authorize('detailer'), async (req, res) => {
     try {
-        const detailer = await Detailer.findOne({ userId: req.user._id });
+        const detailer = await Detailer.findOne({ userId: req.user._id }).select('-billing.stripeCustomerId -billing.subscriptionId');
         if (!detailer) return res.status(404).json({ success: false, error: 'You have not created a listing yet' });
         res.json({ success: true, data: detailer });
     } catch (error) {
@@ -235,7 +242,7 @@ router.put('/me', protect, authorize('detailer'), listingRules(false), validate,
 // @access  Public
 router.get('/:id', [param('id').isMongoId().withMessage('Invalid detailer')], validate, async (req, res) => {
     try {
-        const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved' })
+        const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [PAID_OR_COMPED] })
             .select(PRIVATE_FIELDS)
             .populate('reviews.user', 'name');
 
@@ -359,7 +366,7 @@ router.post(
     validate,
     async (req, res) => {
         try {
-            const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved' });
+            const detailer = await Detailer.findOne({ _id: req.params.id, status: 'approved', $and: [PAID_OR_COMPED] });
             if (!detailer) {
                 return res.status(404).json({ success: false, error: 'Detailer not found' });
             }

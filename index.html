@@ -18,6 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="assets/js/config.js"></script>
     <style>
         :root {
             --navy: #0B2D63;
@@ -226,6 +227,7 @@
         .panel.detailers p { color: #d6e4f5; }
         .soon {
             display: inline-block;
+            text-decoration: none;
             font-size: 0.9rem;
             font-weight: 600;
             padding: 10px 16px;
@@ -286,6 +288,7 @@
                 <li class="hide-sm"><a href="#how">How It Works</a></li>
                 <li class="hide-sm"><a href="#customers">For Car Owners</a></li>
                 <li><a href="#detailers">For Detailers</a></li>
+                <li><a href="login.html">Log in</a></li>
             </ul>
         </nav>
     </header>
@@ -340,17 +343,18 @@
                         <li>Rebook in a few taps</li>
                         <li>Get updates and rewards from Book Auto Clean</li>
                     </ul>
-                    <span class="soon">Customer accounts are coming soon</span>
+                    <a class="soon" href="login.html?mode=signup&amp;role=customer">Create a free account</a>
                 </div>
                 <div class="panel detailers" id="detailers">
                     <h2>For detailers</h2>
                     <p>List your business and send customers to your own website. You manage your page and your prices.</p>
                     <ul>
-                        <li>Free to join, with no monthly fee</li>
-                        <li>Reach customers searching in your zip codes</li>
-                        <li>A small commission only when a booking we sent you is paid</li>
+                        <li>Sign up free and build your page before you pay anything</li>
+                        <li>Just $3 a month to be listed. No commission, ever</li>
+                        <li>No website? Design one in minutes for a one-time $20</li>
+                        <li>Customers pay you directly with Cash App, Venmo, PayPal and more</li>
                     </ul>
-                    <span class="soon">Detailer sign-up is opening soon</span>
+                    <a class="soon" href="login.html?mode=signup&amp;role=detailer">List your business</a>
                 </div>
             </div>
         </section>
@@ -385,7 +389,7 @@
     <script>
         // Set this to the deployed API address (for example "https://api.bookautoclean.com")
         // once the server is live. While it is empty the search shows a "coming soon" message.
-        var API_BASE = '';
+        var API_BASE = (window.BAC_API_BASE || '').replace(/\/$/, '');
 
         var form = document.getElementById('zipForm');
         var zipInput = document.getElementById('zipCode');
@@ -455,7 +459,8 @@
                     r.textContent = d.rating.average + ' / 5 (' + d.rating.count + ' reviews)';
                     right.appendChild(r);
                 }
-                var site = d.website ? safeHttpUrl(d.website) : null;
+                // Detailers with a Book Auto Clean website link there; others link to their own site
+                var site = d.siteUrl ? safeHttpUrl(d.siteUrl.charAt(0) === '/' ? API_BASE + d.siteUrl : d.siteUrl) : (d.website ? safeHttpUrl(d.website) : null);
                 if (site) {
                     var a = document.createElement('a');
                     a.className = 'btn btn-outline';

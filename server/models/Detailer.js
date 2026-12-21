@@ -107,17 +107,25 @@ const detailerSchema = new mongoose.Schema({
         saturday: { start: String, end: String, available: Boolean },
         sunday: { start: String, end: String, available: Boolean }
     },
-    commissionRate: {
-        type: Number,
-        default: 0.15, // 15% for using the platform
-        min: 0,
-        max: 1
+    // Billing for the listing ($3/month) and the website builder ($20 one time).
+    // Card details are handled by Stripe only; we store ids and status.
+    billing: {
+        stripeCustomerId: String,
+        subscriptionId: String,
+        subscriptionStatus: { type: String, default: 'none' }, // none, active, trialing, past_due, canceled, ...
+        currentPeriodEnd: Date,
+        cancelAtPeriodEnd: { type: Boolean, default: false },
+        builderPaidAt: Date,
+        // Set by the site owner (admin) for free listings, such as Detail Cartel
+        comped: { type: Boolean, default: false }
     },
-    paymentMethods: {
-        paypal: String,
-        venmo: String,
-        cashApp: String
+    // Needed to send email: the law requires a real mailing address in every marketing email
+    emailSettings: {
+        mailingAddress: { type: String, trim: true, maxlength: 200, default: '' },
+        replyTo: { type: String, trim: true, lowercase: true, maxlength: 254, default: '' }
     },
+    // Set while the detailer has a published Book Auto Clean website
+    siteSlug: { type: String, trim: true },
     isVerified: {
         type: Boolean,
         default: false

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My account | Book Auto Clean</title><meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="assets/brand/03-app-icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css"><script src="assets/js/config.js"></script>
+</head>
+<body>
+<div class="bar"><div class="in"><a href="index.html">Book Auto Clean</a><span class="sp"></span><a href="index.html#book">Find a detailer</a><button type="button" id="out">Log out</button></div></div>
+<main class="page" style="max-width:640px">
+  <div class="card"><h1>My account</h1><p class="sub" id="who">Loading...</p>
+    <label for="name">Name</label><input id="name" maxlength="100">
+    <label for="phone">Phone (optional)</label><input id="phone" type="tel" maxlength="25">
+    <label class="check"><input type="checkbox" id="optin"> <span>Send me updates and rewards from Book Auto Clean.</span></label>
+    <div id="msg" role="alert"></div>
+    <button class="btn navy" id="save" type="button">Save changes</button>
+  </div>
+  <div class="card"><h2>Saved detailer</h2><p class="sub" id="saved">None yet. Find a detailer and choose Save.</p></div>
+</main>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  if (!BAC.getToken()) return location.replace('login.html');
+  $('out').onclick = BAC.logout;
+  function note(t, ok) { $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); $('msg').textContent = t; }
+  BAC.api('/api/auth/me').then(function (r) {
+    var u = r.user; if (u.role === 'detailer') return location.replace('dashboard.html');
+    $('who').textContent = 'Signed in as ' + u.email;
+    $('name').value = u.name || ''; $('phone').value = u.phone || ''; $('optin').checked = !!u.marketingOptIn;
+    if (u.savedDetailer) $('saved').textContent = 'You have a saved detailer.';
+  }).catch(function (e) { note(e.message); });
+  $('save').onclick = function () {
+    BAC.api('/api/users/me', { method: 'PUT', body: { name: $('name').value.trim(), phone: $('phone').value.trim(), marketingOptIn: $('optin').checked } })
+      .then(function () { note('Saved.', true); }).catch(function (e) { note(e.message); });
+  };
+})();
+</script>
+</body>
+</html>

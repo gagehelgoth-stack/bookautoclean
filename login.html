@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log in or sign up | Book Auto Clean</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="assets/brand/03-app-icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/config.js"></script>
+</head>
+<body>
+<div class="bar"><div class="in"><a href="index.html">Book Auto Clean</a><span class="sp"></span><a href="index.html#book">Find a detailer</a></div></div>
+<main class="narrow">
+  <div class="card">
+    <h1 id="title">Log in</h1>
+    <p class="sub" id="sub">Welcome back.</p>
+    <div class="seg" role="group" aria-label="Log in or create account">
+      <button type="button" id="mLogin" aria-pressed="true">Log in</button>
+      <button type="button" id="mSignup" aria-pressed="false">Create account</button>
+    </div>
+    <div class="seg" id="roleSeg" role="group" aria-label="Account type" hidden>
+      <button type="button" id="rCustomer" aria-pressed="true">Car owner</button>
+      <button type="button" id="rDetailer" aria-pressed="false">Detailer</button>
+    </div>
+    <form id="form" novalidate>
+      <div id="nameWrap" hidden><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="100"></div>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <p class="hint" id="pwHint" hidden>At least 8 characters.</p>
+      <div id="optWrap" hidden><label class="check"><input type="checkbox" id="optin"> <span>Send me updates and rewards from Book Auto Clean. I can unsubscribe anytime.</span></label></div>
+      <p class="hint" id="detNote" hidden>Signing up is free. You build your page first and only pay when you go live: $3 a month to be listed, plus a one-time $20 if you want us to design your website.</p>
+      <div id="msg" role="alert"></div>
+      <button class="btn navy" id="go" type="submit" style="width:100%;margin-top:14px">Log in</button>
+    </form>
+  </div>
+</main>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mode = 'login', role = 'customer';
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('mode') === 'signup') mode = 'signup';
+  if (qs.get('role') === 'detailer') role = 'detailer';
+
+  function go() { return role === 'detailer' ? 'dashboard.html' : 'account.html'; }
+  if (BAC.getToken()) { BAC.api('/api/auth/me').then(function (r) { location.replace(r.user.role === 'detailer' ? 'dashboard.html' : 'account.html'); }, function () {}); }
+
+  function paint() {
+    var s = mode === 'signup';
+    $('mLogin').setAttribute('aria-pressed', !s); $('mSignup').setAttribute('aria-pressed', s);
+    $('rCustomer').setAttribute('aria-pressed', role === 'customer'); $('rDetailer').setAttribute('aria-pressed', role === 'detailer');
+    $('roleSeg').hidden = !s; $('nameWrap').hidden = !s; $('pwHint').hidden = !s;
+    $('optWrap').hidden = !(s && role === 'customer'); $('detNote').hidden = !(s && role === 'detailer');
+    $('title').textContent = s ? (role === 'detailer' ? 'List your business' : 'Create your free account') : 'Log in';
+    $('sub').textContent = s ? (role === 'detailer' ? 'Build your page free. Pay only when you go live.' : 'Save a favorite detailer and get rewards.') : 'Welcome back.';
+    $('go').textContent = s ? 'Create account' : 'Log in';
+    $('password').setAttribute('autocomplete', s ? 'new-password' : 'current-password');
+    $('msg').textContent = ''; $('msg').className = '';
+  }
+  function show(text) { $('msg').className = 'msg err'; $('msg').textContent = text; }
+
+  $('mLogin').onclick = function () { mode = 'login'; paint(); };
+  $('mSignup').onclick = function () { mode = 'signup'; paint(); };
+  $('rCustomer').onclick = function () { role = 'customer'; paint(); };
+  $('rDetailer').onclick = function () { role = 'detailer'; paint(); };
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('email').value.trim(), password = $('password').value;
+    if (!email || !password) return show('Enter your email and password.');
+    var body = { email: email, password: password };
+    var path = '/api/auth/login';
+    if (mode === 'signup') {
+      path = '/api/auth/register';
+      body.name = $('name').value.trim(); body.role = role;
+      if (role === 'customer') body.marketingOptIn = $('optin').checked;
+      if (!body.name) return show('Enter your name.');
+      if (password.length < 8) return show('Use at least 8 characters for your password.');
+    }
+    $('go').disabled = true;
+    BAC.api(path, { method: 'POST', body: body }).then(function (r) {
+      BAC.setToken(r.token);
+      location.href = r.user.role === 'detailer' ? 'dashboard.html' : (r.user.role === 'admin' ? 'index.html' : 'account.html');
+    }).catch(function (err) { show(err.message); }).then(function () { $('go').disabled = false; });
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

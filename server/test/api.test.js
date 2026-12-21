@@ -9,7 +9,8 @@ const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const app = require('../server');
-const { User, Detailer, Booking } = require('../models');
+const { User, Detailer, Booking, Contact } = require('../models');
+Contact.updateOne = async () => ({});
 const { signToken } = require('../middleware/auth');
 
 const id = () => new mongoose.Types.ObjectId();
@@ -101,7 +102,9 @@ test('search: validates zip, only approved listings, hides private fields', asyn
     assert.equal(r.body.searchedZip.city, 'Hays');
     assert.equal(seenFilter.status, 'approved');
     assert.ok(seenFilter.$or[0]['location.zipCode'].$in.includes('67601'));
-    for (const f of ['userId', 'commissionRate', 'paymentMethods']) assert.ok(seenSelect.includes(`-${f}`), `${f} must be hidden`);
+    // unpaid listings never show up
+    assert.ok(JSON.stringify(seenFilter.$and).includes('subscriptionStatus'));
+    for (const f of ['userId', 'billing']) assert.ok(seenSelect.includes(`-${f}`), `${f} must be hidden`);
 });
 
 test('search: operator injection in query is ignored', async () => {
@@ -130,14 +133,14 @@ test('listing: validates input and ignores fields a detailer must not set', asyn
     r = await request(app).post('/api/detailers').set(auth(detailerUser)).send({
         ...base, website: 'https://dandetail.com',
         services: [{ name: 'Full Detail', price: 150, duration: 180 }],
-        status: 'approved', isFeatured: true, commissionRate: 0, rating: { average: 5, count: 999 }, isVerified: true, userId: String(id())
+        status: 'approved', isFeatured: true, billing: { comped: true }, rating: { average: 5, count: 999 }, isVerified: true, userId: String(id())
     });
     Detailer.exists = o1; Detailer.create = o2;
 
     assert.equal(r.status, 201);
     assert.equal(created.status, 'pending');
     assert.equal(String(created.userId), String(detailerUser._id));
-    for (const f of ['isFeatured', 'commissionRate', 'rating', 'isVerified']) assert.equal(created[f], undefined, `${f} must not be settable`);
+    for (const f of ['isFeatured', 'billing', 'rating', 'isVerified']) assert.equal(created[f], undefined, `${f} must not be settable`);
     assert.equal(created.location.city, 'Hays');
     assert.equal(created.location.state, 'KS');
 });
@@ -188,6 +191,5 @@ test('booking price comes from the listing, not the request', async () => {
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(saved.service.price, 50);
     assert.equal(saved.payment.amount, 50);
-    assert.equal(saved.payment.platformFee, 7.5);
-    assert.equal(saved.payment.detailerAmount, 42.5);
+    assert.equal(saved.payment.platformFee, undefined); // no commission: customers pay detailers directly
 });

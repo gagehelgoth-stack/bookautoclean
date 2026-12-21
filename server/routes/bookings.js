@@ -1,7 +1,7 @@
 const express = require('express');
 const { body, param, query } = require('express-validator');
 const router = express.Router();
-const { Booking, Detailer, Availability } = require('../models');
+const { Booking, Detailer, Availability, Contact } = require('../models');
 const { protect, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
@@ -94,7 +94,7 @@ router.post(
         body('timeSlot.start').matches(/^([01]\d|2[0-3]):[0-5]\d$/).withMessage('Choose a start time'),
         body('timeSlot.end').matches(/^([01]\d|2[0-3]):[0-5]\d$/).withMessage('Choose an end time'),
         body('location.type').optional().isIn(['mobile', 'shop']).withMessage('Choose mobile or shop'),
-        body('paymentMethod').isIn(['paypal', 'venmo', 'cashapp', 'cash']).withMessage('Choose a payment method')
+        body('paymentMethod').isIn(['paypal', 'venmo', 'cashapp', 'zelle', 'applecash', 'googlepay', 'chime', 'cash', 'check', 'other']).withMessage('Choose a payment method')
     ],
     validate,
     async (req, res) => {
@@ -150,6 +150,13 @@ router.post(
             await availability.save();
 
             await Detailer.findByIdAndUpdate(detailer._id, { $inc: { totalBookings: 1 } });
+
+            // Add the customer to this detailer's customer list (never overwrites, never undoes an unsubscribe)
+            Promise.resolve(Contact.updateOne(
+                { detailer: detailer._id, email: req.user.email.toLowerCase() },
+                { $setOnInsert: { name: req.user.name, phone: req.user.phone || '', source: 'booking', user: req.user._id } },
+                { upsert: true }
+            )).catch(e => console.error('Contact upsert failed:', e.message));
 
             res.status(201).json({ success: true, data: booking });
         } catch (error) {

@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: '../.env' });
 
@@ -40,6 +40,9 @@ app.use(cors({
     credentials: true
 }));
 
+// Stripe webhook needs the raw body to verify the signature, so it comes before the JSON parser
+app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), require('./routes/billing').webhook);
+
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
@@ -55,6 +58,18 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/detailers', require('./routes/detailers'));
 app.use('/api/bookings', require('./routes/bookings'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/sites', require('./routes/sites'));
+app.use('/api/media', require('./routes/media'));
+app.use('/api/billing', require('./routes/billing'));
+app.use('/api/contacts', require('./routes/contacts'));
+app.use('/api/campaigns', require('./routes/campaigns'));
+app.use('/api/links', require('./routes/links'));
+
+// Tracked links and unsubscribe pages (public)
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false, message: 'Too many requests' }), require('./routes/tracking'));
+
+// Published detailer websites
+app.use('/s', require('./routes/sites').publicRouter);
 
 // Health check route
 app.get('/api/health', (req, res) => {
@@ -77,6 +92,7 @@ app.get('/', (req, res) => {
             users: '/api/users',
             detailers: '/api/detailers',
             bookings: '/api/bookings',
+            sites: '/api/sites',
             health: '/api/health'
         }
     });

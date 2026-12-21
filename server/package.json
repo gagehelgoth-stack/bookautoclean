@@ -27,6 +27,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.0",
     "morgan": "^1.10.0",
+    "stripe": "^23.4.0",
     "zipcodes": "^8.0.0"
   },
   "devDependencies": {

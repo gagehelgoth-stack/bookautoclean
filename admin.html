@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Owner admin | Book Auto Clean</title><meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="assets/brand/03-app-icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css"><script src="assets/js/config.js"></script>
+</head>
+<body>
+<div class="bar"><div class="in"><a href="index.html">Book Auto Clean</a><span class="sp"></span><button type="button" id="out">Log out</button></div></div>
+<main class="page">
+  <h1>Owner admin</h1><p class="sub">Approve detailers, give free listings, and see every customer.</p>
+  <div id="alerts" role="status"></div>
+  <div class="tabs" id="tabs"></div>
+  <section id="panel"></section>
+</main>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var E = BAC.el, api = BAC.api, tab = 'pending';
+  var $ = function (id) { return document.getElementById(id); };
+  if (!BAC.getToken()) return location.replace('login.html');
+  $('out').onclick = BAC.logout;
+  function say(t, k) { $('alerts').textContent = ''; if (t) $('alerts').appendChild(E('div', { class: 'msg ' + (k || 'info'), text: t })); }
+  function btn(t, f, c) { return E('button', { type: 'button', class: 'btn small ' + (c || ''), text: t, onclick: f }); }
+  function dl(path, name) {
+    fetch(BAC.BASE + path, { headers: { Authorization: 'Bearer ' + BAC.getToken() } }).then(function (r) { if (!r.ok) throw new Error('Download failed'); return r.blob(); })
+      .then(function (b) { var a = E('a', { href: URL.createObjectURL(b), download: name }); document.body.appendChild(a); a.click(); a.remove(); }).catch(function (e) { say(e.message, 'err'); });
+  }
+  var TABS = [['pending', 'Waiting for approval'], ['approved', 'Approved'], ['suspended', 'Suspended'], ['contacts', 'All detailer customers'], ['accounts', 'Car owner accounts']];
+  function tabs() {
+    $('tabs').textContent = '';
+    TABS.forEach(function (t) { $('tabs').appendChild(E('button', { type: 'button', 'aria-selected': tab === t[0], text: t[1], onclick: function () { tab = t[0]; show(); } })); });
+  }
+  function table(head, rows) {
+    var t = E('table', { style: 'width:100%;border-collapse:collapse;font-size:.9rem' });
+    t.appendChild(E('tr', {}, head.map(function (h) { return E('th', { style: 'text-align:left;padding:6px;border-bottom:1px solid var(--line)', text: h }); })));
+    rows.forEach(function (r) { t.appendChild(E('tr', {}, r.map(function (c) { return E('td', { style: 'padding:6px;border-bottom:1px solid var(--line);vertical-align:top' }, typeof c === 'string' ? document.createTextNode(c) : c); }))); });
+    return E('div', { style: 'overflow:auto' }, t);
+  }
+  function show() {
+    tabs(); var p = $('panel'); p.textContent = ''; say('');
+    var c = E('div', { class: 'card' }); p.appendChild(c);
+    if (['pending', 'approved', 'suspended'].indexOf(tab) >= 0) {
+      api('/api/admin/detailers?status=' + tab).then(function (r) {
+        if (!r.data.length) return c.appendChild(E('p', { class: 'hint', text: 'Nobody here.' }));
+        c.appendChild(table(['Business', 'Owner', 'Zip', 'Website', 'Billing', 'Actions'], r.data.map(function (d) {
+          var u = d.userId || {}, b = d.billing || {};
+          var acts = E('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
+          if (tab !== 'approved') acts.appendChild(btn('Approve', function () { setStatus(d._id, 'approved'); }, 'navy'));
+          if (tab !== 'suspended') acts.appendChild(btn('Suspend', function () { setStatus(d._id, 'suspended'); }, 'danger'));
+          acts.appendChild(btn(b.comped ? 'Remove free listing' : 'Give free listing', function () { api('/api/admin/detailers/' + d._id + '/comp', { method: 'PATCH', body: { comped: !b.comped } }).then(show).catch(function (e) { say(e.message, 'err'); }); }, 'ghost'));
+          return [d.businessName, (u.name || '') + ' ' + (u.email || ''), (d.location || {}).zipCode || '', d.website || '', b.comped ? 'Free listing' : (b.subscriptionStatus || 'none'), acts];
+        })));
+      }).catch(function (e) { say(e.message, 'err'); });
+    } else if (tab === 'contacts') {
+      c.appendChild(E('p', { style: 'margin-bottom:10px' }, btn('Download everything (CSV)', function () { dl('/api/admin/contacts/export', 'all-customers.csv'); }, 'navy')));
+      api('/api/admin/contacts').then(function (r) {
+        c.appendChild(E('p', { class: 'hint', text: r.total + ' customers across all detailers. Showing the newest 500.' }));
+        c.appendChild(table(['Detailer', 'Name', 'Email', 'Phone', 'From', 'Emails'], r.data.map(function (x) { return [(x.detailer || {}).businessName || '', x.name || '', x.email, x.phone || '', x.source, x.unsubscribed ? 'Unsubscribed' : 'OK']; })));
+      }).catch(function (e) { say(e.message, 'err'); });
+    } else {
+      api('/api/admin/customers').then(function (r) {
+        c.appendChild(E('p', { class: 'hint', text: r.total + ' car owner accounts. "Updates: yes" means they agreed to Book Auto Clean updates.' }));
+        c.appendChild(table(['Name', 'Email', 'Phone', 'Updates', 'Joined'], r.data.map(function (x) { return [x.name || '', x.email, x.phone || '', x.marketingOptIn ? 'yes' : 'no', new Date(x.createdAt).toLocaleDateString()]; })));
+      }).catch(function (e) { say(e.message, 'err'); });
+    }
+  }
+  function setStatus(id, status) { api('/api/admin/detailers/' + id + '/status', { method: 'PATCH', body: { status: status } }).then(show).catch(function (e) { say(e.message, 'err'); }); }
+  api('/api/auth/me').then(function (r) { if (r.user.role !== 'admin') return location.replace('index.html'); show(); }).catch(function (e) { say(e.message, 'err'); });
+})();
+</script>
+</body>
+</html>

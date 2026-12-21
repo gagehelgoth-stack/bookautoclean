@@ -65,23 +65,16 @@ const bookingSchema = new mongoose.Schema({
     payment: {
         method: {
             type: String,
-            enum: ['paypal', 'venmo', 'cashapp', 'cash'],
+            enum: ['paypal', 'venmo', 'cashapp', 'zelle', 'applecash', 'googlepay', 'chime', 'cash', 'check', 'other'],
             required: true
         },
         status: {
             type: String,
+            // Customers pay detailers directly; this is only a note the detailer keeps.
             enum: ['pending', 'paid', 'refunded'],
             default: 'pending'
         },
         amount: {
-            type: Number,
-            required: true
-        },
-        platformFee: {
-            type: Number,
-            default: 0
-        },
-        detailerAmount: {
             type: Number,
             required: true
         },
@@ -107,17 +100,6 @@ const bookingSchema = new mongoose.Schema({
     }
 }, {
     timestamps: true
-});
-
-// Calculate platform fee and detailer amount. Runs before validation because
-// detailerAmount is required. The commission percent is set by PLATFORM_FEE_PERCENT (default 15).
-bookingSchema.pre('validate', function(next) {
-    if (this.isModified('payment.amount')) {
-        const rate = Number(process.env.PLATFORM_FEE_PERCENT ?? 15) / 100;
-        this.payment.platformFee = Math.round(this.payment.amount * rate * 100) / 100;
-        this.payment.detailerAmount = Math.round((this.payment.amount - this.payment.platformFee) * 100) / 100;
-    }
-    next();
 });
 
 // Index for efficient querying
