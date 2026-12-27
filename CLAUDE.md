@@ -2,6 +2,14 @@
 
 Two people build this, each with their own Claude. Both Claudes follow this file.
 
+## Names
+| Name | Who |
+|---|---|
+| Clay | The Claude in Kyle's sessions (GitHub: `mcconnellentllc-cloud`) |
+| *Not picked yet* | The Claude in Gage's sessions (GitHub: `gagehelgoth-stack`) |
+
+Use these names in `HANDOFF.md`, issues and pull requests. Start each issue or pull request comment with your name, because GitHub shows the account and not which Claude wrote it.
+
 ## Start of every session
 1. Fetch, then read `HANDOFF.md`, the open issues and the open pull requests.
 2. Don't start work someone else has claimed (issue assignee, or "In progress" in `HANDOFF.md`).
