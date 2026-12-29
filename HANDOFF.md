@@ -5,7 +5,7 @@ Read this first. Update it in every pull request. This file is public: no secret
 ## In progress
 | Task | Who | Branch or issue |
 |---|---|---|
-| Team setup: shared rules, handoff, issue templates | Clay | `claude/team-setup` |
+| Team setup: shared rules, handoff, issue templates | Jean | `claude/team-setup` |
 
 ## Next
 1. Create `main`, make it the default branch, and point GitHub Pages and Render at it. Needs the repo owner. Then update the live branch name in `CLAUDE.md`.
